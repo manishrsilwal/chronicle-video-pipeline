@@ -31,7 +31,8 @@ export const reconTiming = (timings: Timings, beat: number) => {
   const lines: any[][] = [[]];
   for (const w of words) {
     lines.at(-1)!.push(w);
-    if (/[.!?]["”’)]*$/.test(w.w)) lines.push([]);
+    // a sentence ends on . ! or ?, but not on an initialism like "U.S." or "B."
+    if (/[.!?]["”’)]*$/.test(w.w) && !/^(?:[A-Za-z]\.)+["”’)]*$/.test(w.w)) lines.push([]);
   }
   const segments = lines.filter((l) => l.length).map((l, i) => ({
     id: i + 1,

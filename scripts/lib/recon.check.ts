@@ -9,6 +9,9 @@ const t = reconTiming(timings, 1);
 assert.equal(t.total_duration, 6.55); // window: first word − 0.15 lead … end of video + 0.4
 assert.deepEqual(t.segments.map((s) => [s.vo, s.start, s.end]), [['The tanker sailed.', 0.15, 1.75], ['It hit a mine.', 2.35, 5.15]]);
 
+const t2 = reconTiming({dur: 5, beats: [{start: 0, end: 4}], words: [w('Two', 0, 0, 0.2), w('U.S.', 0, 0.3, 0.6), w('helicopters', 0, 0.7, 1.2), w('fired.', 0, 1.3, 1.6), w('Samuel', 0, 2, 2.2), w('B.', 0, 2.3, 2.4), w('Roberts', 0, 2.5, 2.8), w('hit.', 0, 2.9, 3.2)]} as any, 0);
+assert.deepEqual(t2.segments.map((s) => s.vo), ['Two U.S. helicopters fired.', 'Samuel B. Roberts hit.']); // initialisms don't end a sentence
+
 assert.deepEqual(rawText('BigText(T("24 JULY"), 0, 0)\nStamp(T("HIT"), 1, 2)'), []);
 assert.equal(rawText('BigText("24 JULY", 0, 0)').length, 1);
 assert.equal(rawText('Print("P01", 0, 0, 100, label="BRIDGETON")').length, 1);
