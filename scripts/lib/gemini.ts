@@ -1,7 +1,7 @@
 import fs from 'node:fs';
 import crypto from 'node:crypto';
 import path from 'node:path';
-import {ROOT, channel, ffmpeg, log, readPrompt, wavFromPcm16, warn} from './core';
+import {ROOT, channel, ffmpeg, log, readPrompt, toneCfg, toneOf, wavFromPcm16, warn, wordsByTone} from './core';
 import type {Episode} from '../../src/types';
 
 const WAITS = [5, 15, 30, 60, 120, 180];
@@ -166,7 +166,6 @@ export const buildPrompt = (slug: string, format: 'short' | 'wide') => {
   const exPath = path.join(ROOT, 'episodes/everest-1953/episode.json');
   const example = slug !== 'everest-1953' && fs.existsSync(exPath) ? fs.readFileSync(exPath, 'utf8') : '';
   const topic = fs.readFileSync(path.join(ROOT, 'episodes', slug, 'topic.md'), 'utf8');
-  const t = channel.targets[format];
   return `${brief}
 
 ---
@@ -176,7 +175,7 @@ ${pastEpisodesLog(slug) || '- none yet'}
 
 ${example ? `# A finished episode.json, for structure only (do not reuse its facts or wording)\n\n\`\`\`json\n${example.trim()}\n\`\`\`\n` : ''}
 # Your task
-Write the episode for slug "${slug}" as a ${format === 'short' ? 'vertical Short' : 'long-form episode'} of ${t.minWords}–${t.maxWords} spoken words, from this brief and research. Use only facts supported by the research below or by sources you can name precisely; put anything uncertain in "notes".
+Write the episode for slug "${slug}" as a ${format === 'short' ? 'vertical Short' : 'long-form episode'} of ${wordsByTone(format)} spoken words, depending on the \`tone\` you choose (section 5), from this brief and research. Use only facts supported by the research below or by sources you can name precisely; put anything uncertain in "notes".
 
 ${topic.trim()}
 `;
@@ -195,7 +194,6 @@ export const buildCutdownPrompt = (longSlug: string, count: number) => {
   const ep = fs.readFileSync(path.join(dir, 'episode.json'), 'utf8');
   const facts = fs.existsSync(path.join(dir, 'FACTS.md')) ? fs.readFileSync(path.join(dir, 'FACTS.md'), 'utf8') : '(no FACTS.md)';
   const long = JSON.parse(ep) as Episode;
-  const t = channel.targets.short;
   return `${brief}
 
 ---
@@ -216,7 +214,7 @@ ${facts.trim()}
 # Your task
 Cut ${count} Shorts from this long video. Rules on top of the brief:
 1. **Each Short is a complete story about ONE moment** from the long video, not a trailer and not a summary. A viewer who never clicks should still get a satisfying story with a payoff.
-2. ${t.minWords}–${t.maxWords} spoken words, 5–8 beats, \`"formats": ["short"]\`.
+2. ${wordsByTone('short')} spoken words by each Short's \`tone\`, 5–8 beats, \`"formats": ["short"]\`.
 3. **Use only facts that are already in the fact sheet above.** Do not add a single new number, date, name or quote. Copy each fact row you rely on into that Short's \`facts\`, with its source.
 4. Every Short uses a **different hook pattern** from the others and from the past episodes.
 5. Pick moments that don't overlap: no two Shorts tell the same beat.
@@ -324,10 +322,11 @@ const ttsOnce = async (model: string, voice: string, style: string, text: string
 export const synthesize = async (ep: Episode, outWav: string) => {
   const model = process.env.GEMINI_TTS_MODEL || channel.gemini.ttsModel;
   const voice = await resolveVoice(ep.voice?.voiceName ?? channel.gemini.voiceName);
-  const style = ep.voice?.style ?? channel.gemini.voiceStyle;
+  const tone = toneCfg(toneOf(ep));
+  const style = ep.voice?.style ?? tone.style;
   const parts = chunks(ep);
   const pcm: Buffer[] = [];
-  const gap = Buffer.alloc(Math.round(24000 * 0.35) * 2);
+  const gap = Buffer.alloc(Math.round(24000 * (tone.gapS ?? 0.35)) * 2);
   for (const [i, text] of parts.entries()) {
     log(`voice ${i + 1}/${parts.length} (${model}, ${voice})…`);
     const j = await retry('tts', () => ttsOnce(model, voice, style, text));

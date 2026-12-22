@@ -243,3 +243,23 @@ export const toSrt = (t: Timings) => {
   });
   return cues.map((c, i) => `${i + 1}\n${ts(c.a)} --> ${ts(c.b)}\n${c.text}\n`).join('\n');
 };
+
+/* ---------------- tone: how fast and how gravely the narrator reads (config gemini.tones) ---------------- */
+export const TONES = ['grave', 'neutral', 'brisk'] as const;
+export type Tone = (typeof TONES)[number];
+type ToneCfg = {style: string; wpm: number; gapS?: number};
+export const toneOf = (ep?: {tone?: Tone}): Tone => ep?.tone ?? channel.gemini.defaultTone ?? 'neutral';
+export const toneCfg = (tone: Tone): ToneCfg => channel.gemini.tones?.[tone] ?? {style: channel.gemini.voiceStyle, wpm: channel.wpm};
+/** words per minute the episode will be read at, for length estimates */
+export const wpmOf = (ep?: {tone?: Tone}) => toneCfg(toneOf(ep)).wpm;
+/** config targets are set for channel.wpm; a faster tone gets proportionally more words for the same running time */
+export const targetFor = (format: 'short' | 'wide', tone: Tone) => {
+  const t = channel.targets[format];
+  const k = toneCfg(tone).wpm / channel.wpm;
+  return {minWords: Math.round(t.minWords * k), maxWords: Math.round(t.maxWords * k)};
+};
+/** for prompts written before the tone is chosen: "95–115 (grave), 111–135 (neutral) or 124–150 (brisk)" */
+export const wordsByTone = (format: 'short' | 'wide') => {
+  const r = TONES.map((tn) => `${targetFor(format, tn).minWords}–${targetFor(format, tn).maxWords} (${tn})`);
+  return `${r.slice(0, -1).join(', ')} or ${r.at(-1)}`;
+};

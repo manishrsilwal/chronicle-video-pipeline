@@ -3,7 +3,7 @@
 // Every quote Claude gives is fetched again here and must really be on that page.
 import fs from 'node:fs';
 import path from 'node:path';
-import {ROOT, channel, log, readPrompt, splitWords, userAgent, warn} from './core';
+import {ROOT, channel, log, readPrompt, targetFor, toneOf, splitWords, userAgent, warn} from './core';
 import {claudeBin, claudeCfg, runClaude} from './claude-run';
 import {EpisodeSchema} from './schema';
 import {jsonFrom, type GeminiAnswer} from './gemini';
@@ -62,7 +62,7 @@ const quotedPages = async (verdicts: ClaudeVerdict[]) => {
 const words = (ep: Episode) => ep.beats.reduce((n, b) => n + splitWords(b.say).length, 0);
 
 export const review = async (ans: GeminiAnswer, geminiVerdicts: Verdict[], pack: Source[], format: 'short' | 'wide', topic: string): Promise<Review> => {
-  const t = channel.targets[format];
+  const t = targetFor(format, toneOf(ans.episode));
   const brief = readPrompt('gemini-brief.md');
   const before = ans.episode;
   log(`Claude is re-checking ${geminiVerdicts.length} claims on the web and editing the script (takes a few minutes)…`);

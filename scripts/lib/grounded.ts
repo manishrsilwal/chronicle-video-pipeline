@@ -4,7 +4,7 @@
 //  - "search" (paid tier): Gemini grounds on Google Search.
 import fs from 'node:fs';
 import path from 'node:path';
-import {channel, epDir, log, warn} from './core';
+import {channel, epDir, log, warn, wordsByTone} from './core';
 import {interact, jsonFrom, type Citation, type GeminiAnswer} from './gemini';
 import type {Episode} from '../../src/types';
 import {gatherSources, packText, quoteFound, type Source} from './sources';
@@ -47,13 +47,12 @@ export const research = async (topic: string, format: 'short' | 'wide', avoid: s
   const free = mode() === 'sources';
   if (free) pack = await gatherSources(topic);
   log(`researching "${topic}"…`);
-  const t = channel.targets[format];
   const {text, citations} = await interact(
     (free ? `SOURCES (the only material you may use; cite them as [S1], [S2]…):\n\n${packText(pack)}\n\n---\n\n` : '') +
     `You are the researcher for a history channel that tells one exact moment per video, anchored to a date and, when known, the hour.
 
 Topic: ${topic}
-Format: ${format === 'short' ? `a ${t.minWords}–${t.maxWords} word Short` : `a ${t.minWords}–${t.maxWords} word long-form explainer (10–15 minutes) with 4–8 chapters`}
+Format: ${format === 'short' ? `a ${wordsByTone('short')} word Short, by tone` : `a ${wordsByTone('wide')} word long-form explainer, by tone, (10–15 minutes) with 4–8 chapters`}
 
 Past episodes (pick a different moment and angle from these):
 ${avoid || '- none'}

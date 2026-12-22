@@ -32,6 +32,7 @@ export const EpisodeSchema = z.object({
   title: z.string().max(100),
   hook: z.string().optional(),
   music: z.string().nullable().optional(),
+  tone: z.enum(['grave', 'neutral', 'brisk']).optional(),
   voice: z.object({voiceName: z.string().optional(), style: z.string().optional()}).optional(),
   beats: z
     .array(

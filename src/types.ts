@@ -49,6 +49,8 @@ export type Episode = {
   /** one sentence for the description's first line */
   hook?: string;
   music?: string | null;
+  /** how the narrator reads: grave (deaths, disasters), neutral, brisk (odd or light stories); config gemini.tones */
+  tone?: 'grave' | 'neutral' | 'brisk';
   voice?: { voiceName?: string; style?: string };
   beats: Beat[];
   sources: string[];

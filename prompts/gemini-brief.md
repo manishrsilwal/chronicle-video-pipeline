@@ -65,11 +65,21 @@ You will be given a log of past episodes (titles, first lines, scene sequences).
 
 ## 5. Length and pacing
 
-The narrator (Enzo) reads about **125 words a minute**.
+The narrator (Enzo) reads at the pace of the episode's **tone**.
+
+Set `"tone"` in episode.json from how serious the story is. The voice stays the same; only the delivery changes:
+
+| Tone | For | Delivery |
+|---|---|---|
+| `grave` | deaths, disasters, atrocities, grief | slow and measured, pauses before numbers and names |
+| `neutral` | most stories: inventions, politics, expeditions, discoveries | natural documentary pace |
+| `brisk` | odd, surprising or light stories with no deaths at their centre | lively, with momentum |
+
+If people died in the moment you tell, the tone is `grave`. A faster tone fits more words into the same time, so the word range in "Your task" depends on the tone you pick.
 
 | Format | Spoken words | Beats | Each beat |
 |---|---|---|---|
-| Short (default) | 95–115 (≈ 50–60 s) | 5–8 | 1–2 sentences, 4–12 s |
+| Short (default) | by tone, see "Your task" (≈ 50–60 s) | 5–8 | 1–2 sentences, 4–12 s |
 | Long-form | 900–1,500 (≈ 7–12 min) | 30–60 | 1–3 sentences; `title` beats as chapter cards |
 
 Write for the ear:
@@ -88,6 +98,7 @@ Write for the ear:
   "hook": "One plain sentence for the description's first line.",
   "tags": ["history", "3–6 more"],
   "formats": ["short"],                 // or ["wide"] for long-form, or both
+  "tone": "grave",                      // grave | neutral | brisk (section 5)
   "thumbnail": {"text": "≤ 5 words", "kicker": "PLACE · YEAR", "src": "assetKey"},   // long-form only: a photo asset, text that makes people click without overstating; it is fact-checked
   "beats": [
     {
@@ -148,7 +159,7 @@ The same scene is laid out for both 9:16 and 16:9, so describe *what* to show, n
 - **Don't caption photos you haven't seen.** Use neutral labels ("MS Münsterland, Hamburg 1975"), not guesses ("deck view").
 - **A modern photo shown during a historical claim** must say it is modern ("today", "modern satellite image").
 - **No extra fields** (`act`, `style`, voice provider). The pipeline ignores them; the voice is set in the channel config.
-- **Long scripts** (over 115 words) set `"formats": ["wide"]`; Shorts are written separately.
+- **Long scripts** (over a Short's word range) set `"formats": ["wide"]`; Shorts are written separately.
 
 ### Long videos and their Shorts
 - A long video (10–15 min, 1,250–1,900 words) needs `title` beats as chapter cards. Each becomes a YouTube chapter, so give 4–8 of them, at least 1 minute apart, with short plain names ("A floating town").

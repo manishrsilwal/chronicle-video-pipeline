@@ -38,6 +38,9 @@ import path from 'node:path';
 import {spawnSync} from 'node:child_process';
 import {
   ROOT, buildTimings, channel, epDir, estimateWords, ffmpeg, fullScript, loadEnv, log, outDir, readEpisode, readJson, scriptWords, splitWords, toSrt, warn, wavDuration, wordCount, writeJson, alignWords, nrm, silences, snapToSilences,
+  targetFor,
+  toneOf,
+  wpmOf,
 } from './lib/core';
 import {EpisodeSchema} from './lib/schema';
 import {beatWindows} from '../src/timeline';
@@ -89,7 +92,7 @@ const writeAnswer = async (slug: string, ans: import('./lib/gemini').GeminiAnswe
   if (ans.image_queries?.length) media.push('## Images to find', 'Search: `npm run images -- --search "<query>"`, then put the File: title in episode.json assets.<key>.commons', '', ...ans.image_queries.map((q) => `- **${q.asset}**: "${q.search}" — ${q.want ?? ''}`), '');
   if (ans.veo_prompts?.length) media.push('## Veo / Google Flow prompts', 'Save each clip as the asset\'s file (e.g. video/storm.mp4).', '', ...ans.veo_prompts.map((q) => `### ${q.asset} (${q.seconds ?? 8} s, ${q.aspect ?? '9:16'})\n${q.prompt}\n`));
   if (media.length) fs.writeFileSync(P(slug, 'MEDIA.md'), `# Media for ${episode.title}\n\n${media.join('\n')}\n`);
-  log(`episode.json (${wordCount(episode)} words ≈ ${Math.round((wordCount(episode) / channel.wpm) * 60)} s), FACTS.md${media.length ? ', MEDIA.md' : ''} written. Verify FACTS.md before voicing.`);
+  log(`episode.json (${wordCount(episode)} words ≈ ${Math.round((wordCount(episode) / wpmOf(episode)) * 60)} s), FACTS.md${media.length ? ', MEDIA.md' : ''} written. Verify FACTS.md before voicing.`);
 };
 
 const cmdScript = async () => {
@@ -364,7 +367,7 @@ const cmdAlign = async () => {
   const timingsPath = P(slug, 'timings.json');
   const estimate = flags.has('--estimate') || process.env.CHRONICLE_ALIGN_ESTIMATE === '1' || !fs.existsSync(wav);
   if (estimate) {
-    const dur = fs.existsSync(wav) ? wavDuration(wav) : (wordCount(ep) / channel.wpm) * 60;
+    const dur = fs.existsSync(wav) ? wavDuration(wav) : (wordCount(ep) / wpmOf(ep)) * 60;
     if (!fs.existsSync(wav)) warn('no narration.wav yet: timings are estimated from the word count, for previews only');
     writeJson(timingsPath, buildTimings(ep, estimateWords(ep, dur), dur, true));
     return log('timings.json written (estimated)');
@@ -418,10 +421,11 @@ const cmdCheck = (slugArg?: string) => {
   const v = EpisodeSchema.safeParse(ep);
   if (!v.success) v.error.issues.forEach((i) => err(`schema ${i.path.join('.')}: ${i.message}`));
   const n = wordCount(ep);
-  const secs = (n / channel.wpm) * 60;
-  log(`${ep.beats.length} beats, ${n} words ≈ ${secs.toFixed(0)} s at ${channel.wpm} wpm`);
+  const secs = (n / wpmOf(ep)) * 60;
+  log(`${ep.beats.length} beats, ${n} words ≈ ${secs.toFixed(0)} s at ${wpmOf(ep)} wpm (${toneOf(ep)} tone)`);
   const fm = ep.formats ?? ['short', 'wide'];
-  if (fm.includes('short') && n > channel.targets.short.maxWords) warn(`too long for a Short (${n} words): trim to ${channel.targets.short.maxWords}, or set "formats": ["wide"]`);
+  const maxShort = targetFor('short', toneOf(ep)).maxWords;
+  if (fm.includes('short') && n > maxShort) warn(`too long for a ${toneOf(ep)} Short (${n} words): trim to ${maxShort}, or set "formats": ["wide"]`);
   ep.beats.forEach((b, i) => {
     const words = splitWords(b.say);
     const has = (q: string | number | undefined) => q === undefined || typeof q === 'number' || words.some((w) => nrm(w).startsWith(nrm(q.split('#')[0])));

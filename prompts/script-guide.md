@@ -16,8 +16,8 @@ You are writing `episode.json` for the history channel named in `config/channel.
 
 ## Length
 
-- The narrator (Enzo) reads about 125 words a minute.
-- Short: 95–115 spoken words (≈ 50–60 s). 5–8 beats; a beat is one idea, 1–2 sentences, 4–12 s.
+- Set `"tone"`: `grave` (deaths, disasters; slow, measured), `neutral` (most stories) or `brisk` (odd or light stories, no deaths at their centre). The voice stays Enzo; the tone sets the delivery and pace (`config/channel.json` gemini.tones).
+- Short: 95–115 spoken words if grave, 120–146 if neutral, 135–164 if brisk (≈ 50–60 s). 5–8 beats; a beat is one idea, 1–2 sentences, 4–12 s.
 - Long-form: 900–1,500 words, 30–60 beats. Use `title` beats as chapter cards.
 - Write for the ear: short sentences, numbers as they are said. Avoid parentheses, abbreviations and symbols in `say` (write "metres", not "m").
 
