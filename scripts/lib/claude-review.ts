@@ -16,7 +16,7 @@ export type Review = {episode: Episode; verdicts: ClaudeVerdict[]; changes: stri
 
 export {claudeBin};
 
-export const reviewEnabled = () => process.env.SOURCED_CLAUDE !== '0' && claudeCfg().enabled && !!claudeBin();
+export const reviewEnabled = () => process.env.CHRONICLE_CLAUDE !== '0' && claudeCfg().enabled && !!claudeBin();
 
 const norm = (s: string) => s.toLowerCase().replace(/[‘’ʼ`]/g, "'").replace(/[“”]/g, '"').replace(/[–—−]/g, '-').replace(/[^a-z0-9]+/g, ' ').trim();
 

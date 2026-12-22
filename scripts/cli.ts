@@ -1,5 +1,5 @@
 /**
- * sourced: a fact-checked history video pipeline.
+ * chronicle: a fact-checked history video pipeline.
  *
  * AUTOMATIC
  *   npm run queue -- add "topic" [--short]       add a topic (long-form + 3 Shorts by default)
@@ -47,7 +47,7 @@ loadEnv();
 const [cmd, ...rest] = process.argv.slice(2);
 const flags = new Set(rest.filter((a) => a.startsWith('--')));
 const args = rest.filter((a) => !a.startsWith('--'));
-if (flags.has('--fresh')) process.env.SOURCED_NO_CACHE = '1'; // ignore saved Gemini answers and sources
+if (flags.has('--fresh')) process.env.CHRONICLE_NO_CACHE = '1'; // ignore saved Gemini answers and sources
 const flagVal = (name: string) => {
   const i = rest.indexOf(name);
   return i >= 0 ? rest[i + 1] : undefined;
@@ -362,7 +362,7 @@ const cmdAlign = async () => {
   const ep = readEpisode(slug);
   const wav = P(slug, 'narration.wav');
   const timingsPath = P(slug, 'timings.json');
-  const estimate = flags.has('--estimate') || process.env.SOURCED_ALIGN_ESTIMATE === '1' || !fs.existsSync(wav);
+  const estimate = flags.has('--estimate') || process.env.CHRONICLE_ALIGN_ESTIMATE === '1' || !fs.existsSync(wav);
   if (estimate) {
     const dur = fs.existsSync(wav) ? wavDuration(wav) : (wordCount(ep) / channel.wpm) * 60;
     if (!fs.existsSync(wav)) warn('no narration.wav yet: timings are estimated from the word count, for previews only');
@@ -533,7 +533,7 @@ const cmdRender = async () => {
   syncPublic(slug);
   const serveUrl = await bundleOnce();
   const {renderMedia, selectComposition} = await import('@remotion/renderer');
-  const draft = flags.has('--draft') || process.env.SOURCED_DRAFT === '1';
+  const draft = flags.has('--draft') || process.env.CHRONICLE_DRAFT === '1';
   for (const format of formats) {
     const inputProps = propsFor(slug, format);
     const id = format === 'short' ? 'Short' : 'Wide';

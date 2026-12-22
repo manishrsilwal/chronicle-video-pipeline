@@ -1,4 +1,4 @@
-# sourced pipeline — notes for Claude Code
+# chronicle pipeline — notes for Claude Code
 
 This folder turns a researched topic into a finished history video, rendered as a 9:16 Short and a 16:9 video from one script. Read `prompts/gemini-brief.md` (full rules: truth, anti-repetition, format, scene limits) and `prompts/script-guide.md` before writing or editing any episode. Check `npm run brief -- <slug>`'s past-episodes log so the new episode doesn't repeat a hook pattern, scene order or ending.
 

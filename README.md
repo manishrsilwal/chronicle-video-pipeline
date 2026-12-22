@@ -1,4 +1,4 @@
-# sourced
+# chronicle
 
 A pipeline for **fact-checked history videos**: topic → script → fact check → images → Gemini voice → word timings → Remotion render, as a **9:16 Short and a 16:9 video from the same beats**, in an archive light-table look (amber header plates, ink-route maps, stamps, word captions on Shorts (long videos carry the .srt as YouTube captions instead), handle badge, logo outro).
 
@@ -72,7 +72,7 @@ Results are in FACTS.md ("Second check by Claude") and REPORT.md.
 
 - Needs Claude Code installed and logged in on this Mac (`claude` once in a terminal). Headless runs use your plan's monthly Agent SDK credit, separate from your chat limits; claim it on claude.ai if you haven't.
 - `ANTHROPIC_API_KEY` is removed from Claude's environment so it never bills a pay-as-you-go key (`claude.useApiKey` to change).
-- Off: `"claude": {"enabled": false}` or `SOURCED_CLAUDE=0`. If `claude` isn't found by the schedule, set `claude.path` (find it with `which claude`).
+- Off: `"claude": {"enabled": false}` or `CHRONICLE_CLAUDE=0`. If `claude` isn't found by the schedule, set `claude.path` (find it with `which claude`).
 - For a script you made by hand: `bun run review -- <slug>` (keeps the old version as episode.before-claude.json; re-voice after).
 
 ### Instagram, Facebook and TikTok
@@ -111,7 +111,7 @@ Google's docs say uploads from API projects that haven't passed YouTube's audit 
 ## One-time setup (Mac)
 
 ```sh
-git clone <this repository> && cd sourced
+git clone <this repository> && cd chronicle
 npm install
 cp .env.example .env        # then paste your Gemini API key (aistudio.google.com → Get API key)
 ```

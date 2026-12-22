@@ -1,4 +1,4 @@
-// Research and fact-checking. Two modes (config/channel.json research.mode, or SOURCED_RESEARCH):
+// Research and fact-checking. Two modes (config/channel.json research.mode, or CHRONICLE_RESEARCH):
 //  - "sources" (default, free tier): the pipeline fetches Wikipedia + the pages it cites; Gemini works only from that text,
 //    and a claim is confirmed only with a word-for-word quote that is really in a source.
 //  - "search" (paid tier): Gemini grounds on Google Search.
@@ -9,7 +9,7 @@ import {interact, jsonFrom, type Citation, type GeminiAnswer} from './gemini';
 import type {Episode} from '../../src/types';
 import {gatherSources, packText, quoteFound, type Source} from './sources';
 
-export const mode = (): 'sources' | 'search' => ((process.env.SOURCED_RESEARCH || (channel as any).research?.mode || 'sources') === 'search' ? 'search' : 'sources');
+export const mode = (): 'sources' | 'search' => ((process.env.CHRONICLE_RESEARCH || (channel as any).research?.mode || 'sources') === 'search' ? 'search' : 'sources');
 
 /** the sources of the episode being worked on (sources mode) */
 let pack: Source[] = [];

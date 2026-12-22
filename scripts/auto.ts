@@ -186,7 +186,7 @@ export const autoEpisode = async (topic: string, format: 'short' | 'wide', steps
   // 2. images we can actually use
   // a rerun reuses the images found last time (48 h, like saved answers): a new list means a new script, and Commons is often slow or rate-limited
   const candFile = path.join(outDir(slug), 'image-candidates.json');
-  const fresh = fs.existsSync(candFile) && process.env.SOURCED_NO_CACHE !== '1' && Date.now() - fs.statSync(candFile).mtimeMs < 48 * 3600e3 ? readJson<Awaited<ReturnType<typeof wm.commonsCandidates>>>(candFile) : [];
+  const fresh = fs.existsSync(candFile) && process.env.CHRONICLE_NO_CACHE !== '1' && Date.now() - fs.statSync(candFile).mtimeMs < 48 * 3600e3 ? readJson<Awaited<ReturnType<typeof wm.commonsCandidates>>>(candFile) : [];
   const cands = fresh.length ? (log(`reusing the ${fresh.length} images found earlier (out/image-candidates.json)`), fresh) : await wm.commonsCandidates(r.image_queries ?? [], 8, gr.mode() === 'sources' ? gr.loadPack(slug)[0]?.images ?? [] : []);
   if (!fresh.length) writeJson(candFile, cands); // don't renew the 48 h on reuse
   const allowed = new Set(cands.map((c) => c.title));
@@ -382,7 +382,7 @@ export const uploadEpisode = async (slug: string, steps: Steps) => {
   const ep = readEpisode(slug);
   const fm = ep.formats ?? ['short', 'wide'];
   const format = fm.length === 1 ? fm[0] : 'wide';
-  const draft = process.env.SOURCED_DRAFT === '1' ? '-draft' : '';
+  const draft = process.env.CHRONICLE_DRAFT === '1' ? '-draft' : '';
   const video = path.join(outDir(slug), `${slug}-${format}${draft}.mp4`);
   if (!fs.existsSync(video)) throw new Error(`no render at ${video}`);
   const full = await steps.describe(slug);

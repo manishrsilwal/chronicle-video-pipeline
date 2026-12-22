@@ -91,7 +91,7 @@ const extractCheck = async (models: string[]) => {
 const main = async () => {
   loadEnv();
   if (process.argv[2] === 'extract') return extractCheck(process.argv.slice(3).length ? process.argv.slice(3) : ['sonnet', 'haiku', 'opus']);
-  if (process.env.SOURCED_RESEARCH === 'search') throw new Error('the proof set needs sources mode');
+  if (process.env.CHRONICLE_RESEARCH === 'search') throw new Error('the proof set needs sources mode');
   const pack = path.join(import.meta.dirname, 'models.fixture.json');
   // the frozen pack holds full copies of news articles, so it stays in the channel's own repository, not the engine's
   if (!fs.existsSync(pack)) throw new Error('scripts/lib/models.fixture.json is missing: it is the channel\'s own test data (copy a run\'s episodes/<slug>/sources.json there and write CASES for it)');

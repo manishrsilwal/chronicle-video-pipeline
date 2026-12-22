@@ -136,7 +136,7 @@ export const upload = async (file: string, m: UploadMeta) => {
 
 /** English subtitles from the pipeline's .srt */
 export const addCaptions = async (videoId: string, srtFile: string, language = 'en') => {
-  const boundary = 'sourced' + Date.now();
+  const boundary = 'chronicle' + Date.now();
   const body = Buffer.concat([
     Buffer.from(`--${boundary}\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n${JSON.stringify({snippet: {videoId, language, name: 'English', isDraft: false}})}\r\n--${boundary}\r\nContent-Type: application/octet-stream\r\n\r\n`),
     fs.readFileSync(srtFile),

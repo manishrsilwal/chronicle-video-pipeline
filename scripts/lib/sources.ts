@@ -59,7 +59,7 @@ const score = (url: string) => {
 export const gatherSources = async (topic: string): Promise<Source[]> => {
   // same topic within 2 days → same sources (so a re-run reuses its saved Gemini answers)
   const cf = path.join(ROOT, '.cache/sources', crypto.createHash('sha256').update(topic.trim().toLowerCase()).digest('hex').slice(0, 24) + '.json');
-  if (process.env.SOURCED_NO_CACHE !== '1' && fs.existsSync(cf) && Date.now() - fs.statSync(cf).mtimeMs < 48 * 3600e3) {
+  if (process.env.CHRONICLE_NO_CACHE !== '1' && fs.existsSync(cf) && Date.now() - fs.statSync(cf).mtimeMs < 48 * 3600e3) {
     const p: Source[] = JSON.parse(fs.readFileSync(cf, 'utf8'));
     log(`reusing the ${p.length} sources fetched earlier for "${topic}"`);
     return p;

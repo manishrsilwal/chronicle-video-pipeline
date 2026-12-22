@@ -7,7 +7,7 @@ import type {CaptionGroup, Episode, Timings, Word} from '../../src/types';
 export const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 export const channel = JSON.parse(fs.readFileSync(path.join(ROOT, 'config/channel.json'), 'utf8'));
 /** sent to Wikipedia, Commons and source sites, which ask automated clients to say who they are */
-export const userAgent = `sourced/1.0 (${channel.contact ?? channel.name ?? 'video pipeline'})`;
+export const userAgent = `chronicle/1.0 (${channel.contact ?? channel.name ?? 'video pipeline'})`;
 /** a prompt file with {{name}} and {{handle}} filled from config/channel.json */
 export const readPrompt = (file: string) =>
   fs.readFileSync(path.join(ROOT, 'prompts', file), 'utf8').replaceAll('{{name}}', channel.name).replaceAll('{{handle}}', channel.handle).replaceAll('{{endCard}}', channel.brand?.endCard ?? 'the logo end card');

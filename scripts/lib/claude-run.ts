@@ -30,7 +30,7 @@ export const runClaude = (prompt: string, opts: {tools?: string[]; model?: strin
     const bin = claudeBin();
     if (!bin) return reject(new Error('the claude command was not found; install Claude Code, run `claude` once to log in, or set config/channel.json → claude.path'));
     const tools = opts.tools ?? [];
-    const cwd = fs.mkdtempSync(path.join(os.tmpdir(), 'sourced-claude-')); // empty folder: no project files, no CLAUDE.md
+    const cwd = fs.mkdtempSync(path.join(os.tmpdir(), 'chronicle-claude-')); // empty folder: no project files, no CLAUDE.md
     const env = {...process.env};
     if (!c.useApiKey) delete env.ANTHROPIC_API_KEY; // use the Claude plan's login, never a stray pay-as-you-go key
     const denied = ALL_TOOLS.split(',').filter((t) => !tools.includes(t));

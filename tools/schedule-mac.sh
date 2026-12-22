@@ -5,7 +5,7 @@
 # The Mac must be on (asleep is fine: macOS runs a missed job when it wakes). Logs: .cache/logs/auto.log
 set -e
 HERE=$(cd "$(dirname "$0")/.." && pwd)
-LABEL=com.sourced.$(basename "$(dirname "$HERE")" | tr -cd "[:alnum:]-" | tr "[:upper:]" "[:lower:]")  # one job per checkout
+LABEL=com.chronicle.$(basename "$(dirname "$HERE")" | tr -cd "[:alnum:]-" | tr "[:upper:]" "[:lower:]")  # one job per checkout
 PLIST="$HOME/Library/LaunchAgents/$LABEL.plist"
 RUNNER=$(command -v bun || command -v npm)
 mkdir -p "$HERE/.cache/logs"

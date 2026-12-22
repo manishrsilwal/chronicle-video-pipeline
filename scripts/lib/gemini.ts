@@ -55,8 +55,8 @@ export type Citation = {url: string; title?: string};
 const CACHE = path.join(ROOT, '.cache/gemini');
 const CACHE_HOURS = 48;
 
-/** who writes text: "gemini" or "claude" (config text.provider, env SOURCED_TEXT) */
-export const textProvider = (): 'gemini' | 'claude' => ((process.env.SOURCED_TEXT || (channel as any).text?.provider) === 'claude' ? 'claude' : 'gemini');
+/** who writes text: "gemini" or "claude" (config text.provider, env CHRONICLE_TEXT) */
+export const textProvider = (): 'gemini' | 'claude' => ((process.env.CHRONICLE_TEXT || (channel as any).text?.provider) === 'claude' ? 'claude' : 'gemini');
 
 /** the pipeline's text tasks; each can run on its own model (config claude.models.<task>, else claude.textModel) */
 export type Task = 'research' | 'script' | 'extract' | 'factCheck' | 'revise' | 'cut' | 'cutdowns' | 'review';
@@ -71,7 +71,7 @@ export const interact = async (input: string, opts: {model?: string; search?: bo
   const cf = path.join(CACHE, hash(model) + '.json');
   // also accept an answer Gemini already gave to the same prompt (switching providers mid-topic doesn't pay twice)
   const older = path.join(CACHE, hash(opts.model || process.env.GEMINI_TEXT_MODEL || channel.gemini.textModel) + '.json');
-  if (process.env.SOURCED_NO_CACHE !== '1')
+  if (process.env.CHRONICLE_NO_CACHE !== '1')
     for (const f of [cf, older])
       if (fs.existsSync(f) && Date.now() - fs.statSync(f).mtimeMs < CACHE_HOURS * 3600e3) {
         log('(reusing a saved answer)');
