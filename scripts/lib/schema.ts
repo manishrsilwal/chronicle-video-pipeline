@@ -28,7 +28,7 @@ const scene = z.discriminatedUnion('type', [
 ]);
 
 export const EpisodeSchema = z.object({
-  slug: z.string().regex(/^[a-z0-9-]+$/),
+  slug: z.string().regex(/^_?[a-z0-9-]+$/), // a leading _ marks a test episode, skipped by the past-episodes log
   title: z.string().max(100),
   hook: z.string().optional(),
   music: z.string().nullable().optional(),
@@ -47,7 +47,14 @@ export const EpisodeSchema = z.object({
     )
     .min(2),
   sources: z.array(z.string()).min(1),
-  assets: z.record(z.string(), z.object({file: z.string(), commons: z.string().optional(), credit: z.string().optional(), license: z.string().optional(), url: z.string().optional(), ai: z.boolean().optional()})).optional(),
+  assets: z
+    .record(
+      z.string(),
+      z
+        .object({file: z.string().optional(), commons: z.string().optional(), credit: z.string().optional(), license: z.string().optional(), url: z.string().optional(), ai: z.boolean().optional(), recon: z.object({labels: z.array(z.string())}).optional()})
+        .refine((a) => a.file || a.recon, 'an asset needs "file" (or "recon" for a code-drawn reconstruction)'),
+    )
+    .optional(),
   tags: z.array(z.string()).optional(),
   formats: z.array(z.enum(['short', 'wide'])).min(1).optional(),
   longForm: z.object({slug: z.string(), title: z.string().optional(), url: z.string().optional()}).optional(),

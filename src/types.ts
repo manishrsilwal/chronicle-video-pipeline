@@ -41,7 +41,8 @@ export type Beat = {
   sfx?: { type: SfxName; at?: At }[];
 };
 
-export type Asset = { file: string; commons?: string; credit?: string; license?: string; url?: string; ai?: boolean };
+/** recon: a code-drawn reconstruction (scripts/lib/recon.ts); its labels are the only text it may show */
+export type Asset = { file?: string; commons?: string; credit?: string; license?: string; url?: string; ai?: boolean; recon?: { labels: string[] } };
 
 export type Episode = {
   slug: string;

@@ -46,6 +46,7 @@
     "levelDb": -9
   },
   "aiTag": "AI ILLUSTRATION",
+  "reconTag": "RECONSTRUCTION",
   "endCardSeconds": 3.4,
   "targets": {
     "short": {

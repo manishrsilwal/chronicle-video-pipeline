@@ -1,5 +1,5 @@
 import React from 'react';
-import {AbsoluteFill, Img, OffthreadVideo, useVideoConfig} from 'remotion';
+import {AbsoluteFill, Img, OffthreadVideo, staticFile, useVideoConfig} from 'remotion';
 import {C, F} from '../theme';
 import {epFile, eo, io, mix, on, seg, useBeat} from '../anim';
 import {Scrim} from '../components/chrome';
@@ -281,18 +281,21 @@ const clampLine = (t: number, ts: number[]) => {
 };
 
 /* ---------------- b-roll clip (Veo / archive film). AI clips carry a small label. ---------------- */
-export const Broll: React.FC<{scene: BrollScene; aiTag: string}> = ({scene, aiTag}) => {
+export const Broll: React.FC<{scene: BrollScene; aiTag: string; reconTag: string}> = ({scene, aiTag, reconTag}) => {
   const {t, layout, episode} = useBeat();
   const {fps} = useVideoConfig();
+  const recon = !!episode.assets?.[scene.src]?.recon;
   const isAi = scene.ai ?? episode.assets?.[scene.src]?.ai ?? false;
+  // a reconstruction is drawn per format and timed to this beat (scripts/lib/recon.ts)
+  const src = recon ? staticFile(`ep/video/recon-${scene.src}-${layout.format}.mp4`) : epFile(episode, scene.src);
   return (
     <AbsoluteFill style={{opacity: on(t, 0, 0.3)}}>
-      <OffthreadVideo src={epFile(episode, scene.src)} muted startFrom={Math.round((scene.start ?? 0) * fps)} style={{width: '100%', height: '100%', objectFit: 'cover'}} />
+      <OffthreadVideo src={src} muted startFrom={Math.round((scene.start ?? 0) * fps)} style={{width: '100%', height: '100%', objectFit: 'cover'}} />
       <AbsoluteFill style={{background: 'rgba(11,14,20,0.22)'}} />
       <Scrim layout={layout} a={0.9} />
-      {isAi && (
+      {(isAi || recon) && (
         <div style={{position: 'absolute', right: layout.format === 'short' ? 150 : 60, top: layout.format === 'short' ? 400 : 140, fontFamily: F.mono, fontWeight: 500, fontSize: 18, color: 'rgba(236,230,216,0.75)', background: 'rgba(10,12,17,0.6)', padding: '3px 8px'}}>
-          {aiTag}
+          {recon ? reconTag : aiTag}
         </div>
       )}
       {scene.label && <PrintLabel label={scene.label} k={on(t, 0.4)} floating />}

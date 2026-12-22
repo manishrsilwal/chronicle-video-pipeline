@@ -28,6 +28,7 @@
  *   npm run align  -- <slug> [--estimate]        word timings with whisper.cpp (first run downloads it)
  *   npm run check  -- <slug>                     lint the episode before rendering
  *   npm run stills -- <slug>                     one frame per beat, both formats, for a quick look
+ *   npm run recon -- <slug> <asset> [--stills]   render a code-drawn reconstruction for its beat (sh tools/cinematic-setup.sh once)
  *   npm run render -- <slug> [--short|--wide] [--draft]   (long videos also get out/thumbnail.jpg)
  *   npm run thumbnail -- <slug>                  render out/thumbnail.jpg; sets it on YouTube if already uploaded
  *   npm run all    -- <slug>                     images, voice, align, check, render
@@ -43,6 +44,7 @@ import {
   wpmOf,
 } from './lib/core';
 import {EpisodeSchema} from './lib/schema';
+import {assetFiles, cmdRecon} from './lib/recon';
 import {beatWindows} from '../src/timeline';
 import type {Credit, Episode, EpisodeProps, Format, Timings} from '../src/types';
 
@@ -266,6 +268,13 @@ const writeShorts = async (longSlug: string, shorts: import('./lib/gemini').Gemi
     for (const [key, a] of Object.entries(ep.assets ?? {})) {
       const la = long.assets?.[key];
       if (la) Object.assign(a, {...la, ...a, credit: a.credit ?? la.credit, license: a.license ?? la.license, url: a.url ?? la.url});
+      // a reconstruction is timed to its beat, so the Short gets the scene to re-render (npm run recon), not the clips
+      if (a.recon) {
+        const from = P(longSlug, `recon/${key}`);
+        if (fs.existsSync(from) && !fs.existsSync(P(slug, `recon/${key}`))) fs.cpSync(from, P(slug, `recon/${key}`), {recursive: true, filter: (f) => !/[/\\](out|audio)$/.test(f)});
+        continue;
+      }
+      if (!a.file) continue;
       const src = P(longSlug, a.file);
       if (fs.existsSync(src) && !fs.existsSync(P(slug, a.file))) {
         fs.mkdirSync(path.dirname(P(slug, a.file)), {recursive: true});
@@ -316,6 +325,7 @@ const cmdImages = async () => {
   const ep = readEpisode(slug);
   let changed = false, missing = 0;
   for (const [key, a] of Object.entries(ep.assets ?? {})) {
+    if (a.recon) continue; // drawn by npm run recon, not downloaded
     const exists = a.file && fs.existsSync(P(slug, a.file));
     if (a.commons && (!exists || flags.has('--force'))) {
       try {
@@ -448,12 +458,13 @@ const cmdCheck = (slugArg?: string) => {
     const src = 'src' in s ? s.src : undefined;
     if (src) {
       const a = ep.assets?.[src];
-      const f = a?.file ?? src;
-      if (!fs.existsSync(P(slug, f))) err(`beat ${i + 1}: media "${src}" not found (${f})${a?.commons ? ' — run npm run images' : ''}`);
+      for (const f of assetFiles(src, a, ep.formats))
+        if (!fs.existsSync(P(slug, f))) err(`beat ${i + 1}: media "${src}" not found (${f})${a?.commons ? ' — run npm run images' : a?.recon ? ` — run npm run recon -- ${slug} ${src}` : ''}`);
+      if (a?.recon && s.type !== 'broll') err(`beat ${i + 1}: reconstruction "${src}" can only be played by a broll scene`);
       if (s.type === 'broll' && (s.ai ?? a?.ai)) warn(`beat ${i + 1}: AI footage — tick "altered or synthetic content" when uploading`);
     }
   });
-  Object.entries(ep.assets ?? {}).forEach(([k, a]) => !a.ai && !a.license && warn(`asset "${k}" has no license recorded`));
+  Object.entries(ep.assets ?? {}).forEach(([k, a]) => !a.ai && !a.recon && !a.license && warn(`asset "${k}" has no license recorded`));
   if (ep.thumbnail?.src && !fs.existsSync(P(slug, ep.assets?.[ep.thumbnail.src]?.file ?? ep.thumbnail.src))) err(`thumbnail: photo "${ep.thumbnail.src}" not found`);
   if ((ep.thumbnail?.text?.split(/\s+/).length ?? 0) > 6) warn(`thumbnail text "${ep.thumbnail!.text}" is long; keep it to ≤ 5 words`);
   if (fm.includes('wide') && !ep.thumbnail?.text) warn('no thumbnail.text: the thumbnail uses the title');
@@ -708,7 +719,9 @@ const cmdReview = async () => {
   log(`review added to FACTS.md${r.usedEdit ? '; episode.json edited (old version in episode.before-claude.json). Narration changed: run voice --force, align, render.' : ''}`);
 };
 
-const run: Record<string, () => unknown> = {'social-debug': async () => (await import('./lib/social')).debugInstagram(args[0]), social: cmdSocial, 'social-auth': cmdSocialAuth, review: cmdReview, auto: cmdAuto, queue: cmdQueue, next: cmdNext, upload: cmdUpload, publish: cmdPublish, 'youtube-auth': cmdYoutubeAuth, cutdowns: cmdCutdowns, 'import-shorts': cmdImportShorts, describe: cmdDescribe, brief: cmdBrief, import: cmdImport, voices: cmdVoices, new: cmdNew, script: cmdScript, images: cmdImages, voice: cmdVoice, align: cmdAlign, check: () => cmdCheck(), render: cmdRender, thumbnail: cmdThumbnail, stills: cmdStills, studio: cmdStudio, all: cmdAll};
+const run: Record<string, () => unknown> = {
+  recon: () => cmdRecon(need(), args[1] ?? (() => { throw new Error('usage: npm run recon -- <slug> <asset> [--stills] [--short|--wide]'); })(), {stills: flags.has('--stills'), formats: flags.has('--short') ? ['short'] : flags.has('--wide') ? ['wide'] : undefined}),
+  'social-debug': async () => (await import('./lib/social')).debugInstagram(args[0]), social: cmdSocial, 'social-auth': cmdSocialAuth, review: cmdReview, auto: cmdAuto, queue: cmdQueue, next: cmdNext, upload: cmdUpload, publish: cmdPublish, 'youtube-auth': cmdYoutubeAuth, cutdowns: cmdCutdowns, 'import-shorts': cmdImportShorts, describe: cmdDescribe, brief: cmdBrief, import: cmdImport, voices: cmdVoices, new: cmdNew, script: cmdScript, images: cmdImages, voice: cmdVoice, align: cmdAlign, check: () => cmdCheck(), render: cmdRender, thumbnail: cmdThumbnail, stills: cmdStills, studio: cmdStudio, all: cmdAll};
 if (!run[cmd]) {
   console.log(fs.readFileSync(new URL(import.meta.url), 'utf8').split('*/')[0]);
   process.exit(1);

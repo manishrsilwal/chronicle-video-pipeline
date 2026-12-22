@@ -17,14 +17,15 @@ case "$1" in
     msg=${2:-"update channel files"}
     list=$(mktemp)
     for f in config/channel.json queue.json scripts/lib/models.fixture.json public/brand/icon.png public/brand/outro \
-             episodes/[!_]*/*.json episodes/[!_]*/*.md episodes/[!_]*/script.txt episodes/[!_]*/img episodes/[!_]*/video; do
+             episodes/[!_]*/*.json episodes/[!_]*/*.md episodes/[!_]*/script.txt episodes/[!_]*/img episodes/[!_]*/video \
+             episodes/[!_]*/recon/*/*.py episodes/[!_]*/recon/*/*.json; do
       [ -e "$f" ] || continue
       git ls-files --error-unmatch "$f" >/dev/null 2>&1 && continue   # the engine's own sample, not the channel's
       echo "$f" >> "$list"
     done
     # -f because the engine's .gitignore hides these paths; .DS_Store files stay out
     tr '\n' '\0' < "$list" | xargs -0 git --git-dir=.channel.git --work-tree=. add -f --
-    rm -f "$list"; g rm -q --cached -r --ignore-unmatch '*.DS_Store' >/dev/null
+    rm -f "$list"; g rm -q --cached -r --ignore-unmatch '*.DS_Store' 'episodes/*/video/recon-*.mp4' >/dev/null   # recon clips rebuild from scene.py
     g commit -q -m "$msg" && g log --oneline -1 || echo "nothing new to save" ;;
   *) g "$@" ;;
 esac

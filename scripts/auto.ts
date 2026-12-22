@@ -3,6 +3,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import {spawnSync} from 'node:child_process';
+import {assetFiles} from './lib/recon';
 import {ROOT, channel, epDir, readPrompt, log, outDir, readEpisode, readJson, warn, writeJson} from './lib/core';
 import {claudeSpent, claudeSpentBy} from './lib/claude-run';
 import type {Episode} from '../src/types';
@@ -272,7 +273,7 @@ ${(await import('./lib/sources')).packText(gr.loadPack(slug))}`
   for (const b of ep.beats) {
     const s: any = b.scene;
     const a = s.src && ep.assets?.[s.src];
-    if (s.src && (!a || !fs.existsSync(P(slug, a.file)))) (b.scene = FALLBACK(b)), (changed = true);
+    if (s.src && (!a || assetFiles(s.src, a, ep.formats).some((f) => !fs.existsSync(P(slug, f))))) (b.scene = FALLBACK(b)), (changed = true);
   }
   if (changed) writeJson(P(slug, 'episode.json'), ep);
   await steps.voice(slug);

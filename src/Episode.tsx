@@ -46,7 +46,7 @@ const SceneSwitch: React.FC<{beat: Beat}> = ({beat}) => {
     case 'timeline':
       return <Timeline scene={s} />;
     case 'broll':
-      return <Broll scene={s} aiTag={channel.aiTag} />;
+      return <Broll scene={s} aiTag={channel.aiTag} reconTag={(channel as any).reconTag ?? 'RECONSTRUCTION'} />;
     case 'title':
       return <Title scene={s} />;
     default:

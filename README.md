@@ -169,6 +169,23 @@ Tip: test topics with Shorts first; make the long video about the one that wins.
 ## What Gemini is told
 `prompts/gemini-brief.md` is the full brief: what the pipeline does automatically, the channel formula, truth rules (no invented quotes/numbers, a specific source for every claim, `to verify` status), the anti-repetition rules (hook patterns, scene order, banned phrases), exact JSON format and scene limits, and a self-check. `npm run brief` adds a log of every past episode (titles, first/last lines, scene order, plus the pre-pipeline episodes listed in `config/channel.json` → `pastEpisodes`) so each new script differs. Add an episode to `pastEpisodes` if you make one outside the pipeline.
 
+## Reconstructions
+
+When there is no footage or photo of a moment, a beat can show a drawn reconstruction instead: an animated map or diagram made in code with [cinematic-skill](https://github.com/Moh4696/cinematic-skill) (MIT). It is never a realistic image, and it always carries the `RECONSTRUCTION` label (`reconTag` in the channel config).
+
+1. Run `sh tools/cinematic-setup.sh` once. It installs the skill at a pinned commit, with its own Python venv, in `.cache/`.
+2. In `episode.json`, add an asset with no file: `"minefield": {"recon": {"labels": ["FARSI ISLAND", "MINES", …]}}`. Then use it from exactly one `broll` beat.
+3. Run `npm run recon -- <slug> <asset>`. The first run creates `recon/<asset>/scene.py` from the template. Draw the scene there; add `map.json` if it needs a map.
+4. Run `npm run align` (an estimate is fine for drafts), then `npm run recon -- <slug> <asset> --stills`. Look at `recon/<asset>/out/probe-short` and `probe-wide`.
+5. Run `npm run recon -- <slug> <asset>` to render `video/recon-<asset>-short.mp4` and `-wide.mp4`.
+
+Rules:
+- Every word on screen goes through `T()`. `T()` accepts only the asset's `labels`, and the fact-check reads those labels.
+- Draw only what the sources say. Mark anything schematic (positions, counts) in a comment at the top of the scene file.
+- The clip is timed to the beat's narration, so re-render it after the voice is redone.
+
+Example: `episodes/_recon-test` (the Bridgeton mine, 24 July 1987).
+
 ## Map data
 Land and borders: Natural Earth (public domain). Lakes: OpenStreetMap via @geo-maps/earth-lakes-1km (ODbL: the description credits "© OpenStreetMap contributors" automatically), stored as 10° tiles in `public/brand/geo/lakes/` and drawn on regional maps. Canals, rivers and front lines go in a map beat's `lines`. To rebuild the lakes: `npm i --no-save @geo-maps/earth-lakes-1km && node tools/build-lakes-extract.mjs && node tools/build-lakes-tiles.mjs /tmp/lakes-1km.json public/brand/geo/lakes`.
 

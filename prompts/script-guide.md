@@ -54,6 +54,7 @@ You are writing `episode.json` for the history channel named in `config/channel.
 | `versus` | either/or, claim vs fact, two people | `title?, left{lines[], foot?}, right{lines[], foot?}, at?` |
 | `quote` | a real, sourced quotation (≤ 25 words) | `text, who, when?` |
 | `broll` | video clips (archive film, Veo) | `src, ai?: true for AI footage, start?, label?` |
+| `broll` (reconstruction) | a moment with no footage or photo: a drawn map or diagram, labelled RECONSTRUCTION | `src` = an asset with `recon: {labels: [...]}`, one beat per asset; every on-screen word must be one of its labels |
 | `title` | chapter card / final line | `kicker?, title` |
 
 Map notes: coordinates in decimal degrees. A map beat must not cross the 180° meridian. For points closer than ~1° apart, set `span` (e.g. `[14, 4]`) and `center` so they don't overlap. Use `kind: "target"` (red) for the place the story is about.

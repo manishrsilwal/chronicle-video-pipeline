@@ -325,6 +325,7 @@ export const extractClaims = async (ans: GeminiAnswer): Promise<Claim[]> => {
     const bits = [b.say, ...(b.header ?? []), b.stamp ? `${b.stamp.top} ${b.stamp.main}` : '', isLabel(s) ? '' : s.label, s.sub, s.title, s.kicker, s.text, s.who, s.when, s.name, s.years, ...(s.facts ?? []), ...(s.items ?? []).map((x: any) => [x.label, x.note, x.year].filter(Boolean).join(' ')), s.left?.lines?.join(' '), s.right?.lines?.join(' '), ...(s.points ?? []).map((p: any) => `${p.name} (${p.lat}, ${p.lon})`)];
     return `Beat ${i + 1}: ${bits.filter(Boolean).join(' | ')}`;
   });
+  for (const [k, a] of Object.entries(ep.assets ?? {})) if (a.recon?.labels.length) onScreen.push(`Reconstruction "${k}" (a drawn animation of the moment) shows: ${a.recon.labels.map((l) => `"${l}"`).join(', ')}`);
   if (ep.thumbnail?.text || ep.thumbnail?.kicker) onScreen.push(`Thumbnail: ${[ep.thumbnail.kicker, ep.thumbnail.text].filter(Boolean).join(' | ')}`);
   const {text} = await interact(
     `List every checkable factual claim in this video script: each date, number, name, place, quote, ranking, cause-and-effect statement and coordinate, including on-screen text. Split compound sentences into atomic claims. Skip opinions and pure transitions.
