@@ -1,0 +1,90 @@
+{
+  "handle": "@YourChannel",
+  "name": "Your Channel",
+  "contact": "https://www.youtube.com/@YourChannel",
+  "brand": {
+    "icon": "brand/example/icon.png",
+    "outro": null,
+    "endCard": "the logo end card"
+  },
+  "fps": 30,
+  "gemini": {
+    "ttsModel": "gemini-3.8-flash-tts",
+    "voiceName": "en-us-enzo",
+    "voiceStyle": "Read this as a calm, grave documentary narrator. Measured pace, clear diction, a slight pause before numbers and names, no hype, no sing-song. Neutral international English.",
+    "textModel": "gemini-3.8-flash",
+    "minIntervalMs": 13000
+  },
+  "whisper": {
+    "model": "base.en",
+    "version": "1.5.5"
+  },
+  "music": {
+    "default": "brand/music/bed-dminor.wav",
+    "levelDb": -20,
+    "duckDb": -4,
+    "endLiftDb": 6
+  },
+  "sfx": {
+    "levelDb": -9
+  },
+  "aiTag": "AI ILLUSTRATION",
+  "endCardSeconds": 3.4,
+  "targets": {
+    "short": {
+      "minWords": 95,
+      "maxWords": 115
+    },
+    "wide": {
+      "minWords": 1250,
+      "maxWords": 1900
+    }
+  },
+  "wpm": 109,
+  "pastEpisodes": [],
+  "youtube": {
+    "categoryId": "27",
+    "language": "en",
+    "shortsPerLong": 3
+  },
+  "research": {
+    "mode": "sources",
+    "maxSources": 6,
+    "sourceChars": 15000,
+    "wikiChars": 30000
+  },
+  "claude": {
+    "enabled": true,
+    "model": "",
+    "maxTurns": 60,
+    "timeoutMin": 25,
+    "useApiKey": false,
+    "path": "",
+    "textModel": "sonnet",
+    "models": {
+      "research": "sonnet",
+      "script": "opus",
+      "extract": "sonnet",
+      "factCheck": "sonnet",
+      "revise": "sonnet",
+      "cut": "haiku",
+      "cutdowns": "sonnet",
+      "review": "sonnet"
+    }
+  },
+  "text": {
+    "provider": "claude"
+  },
+  "social": {
+    "platforms": [
+      "instagram",
+      "facebook",
+      "tiktok"
+    ],
+    "hashtags": [
+      "#history",
+      "#historyfacts"
+    ],
+    "graphVersion": "v26.0"
+  }
+}

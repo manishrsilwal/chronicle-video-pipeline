@@ -1,0 +1,20 @@
+node_modules/
+.cache/
+.env
+public/ep/
+episodes/*/out/
+episodes/*/narration.raw.wav
+episodes/_to_delete/
+episodes/*/narration.wav
+.claude/settings.local.json
+.DS_Store
+# your channel's own files: a second, private repository in this folder (sh tools/channel.sh)
+.channel.git/
+config/channel.json
+queue.json
+episodes/*
+!episodes/_template/
+!episodes/everest-1953/
+public/brand/icon.png
+public/brand/outro/
+scripts/lib/models.fixture.json

@@ -1,0 +1,71 @@
+# How to write an episode
+
+(The fuller version for Gemini, with truth and anti-repetition rules, is `prompts/gemini-brief.md`. Follow that too.)
+
+You are writing `episode.json` for the history channel named in `config/channel.json` (`name`, `handle`). It is rendered by a Remotion pipeline as a 9:16 Short and a 16:9 video from the same beats. Visual style: an archive "light table" — dark slate, amber mono header plates, maps with an ink route drawn by a pen nib, prints of archival photos, red rubber stamps, word-by-word captions.
+
+## The formula
+
+1. **One moment, not a topic.** Not "the story of Everest" but "11:30 a.m., 29 May 1953: fifteen minutes on top." Anchor the hook to an exact date and, when known, the hour. The channel's signature is the hour.
+2. **Hook in the first sentence.** Date and time, a named person or a concrete number, then the twist. No "Did you know", no "In this video", no "little did they know".
+3. **One question runs through the video** (why did it fail? how did the news get out? who was first?). Every beat moves it forward. Answer it before the end.
+4. **Named people and exact numbers.** Prefer "Tenzing Norgay, 250 metres short" over "a climber came close".
+5. **Causal chain:** this happened, so this, which meant this. Geography and money often explain "why".
+6. **End on the most surprising sourced fact.** The last line must not repeat an earlier beat; end on the most surprising sourced fact.
+7. **Honesty:** no invented quotes or dialogue. If something is disputed, say so ("historians disagree"). Every number, date, name and quote must be in FACTS.md with a source.
+
+## Length
+
+- The narrator (Enzo) reads about 125 words a minute.
+- Short: 95–115 spoken words (≈ 50–60 s). 5–8 beats; a beat is one idea, 1–2 sentences, 4–12 s.
+- Long-form: 900–1,500 words, 30–60 beats. Use `title` beats as chapter cards.
+- Write for the ear: short sentences, numbers as they are said. Avoid parentheses, abbreviations and symbols in `say` (write "metres", not "m").
+
+## episode.json
+
+```jsonc
+{
+  "slug": "kebab-case",
+  "title": "YouTube title, ≤ 70 chars, the moment + the twist",
+  "hook": "One-sentence description opener",
+  "tags": ["history", "..."],
+  "thumbnail": { "text": "≤ 5 words", "kicker": "PLACE · YEAR", "src": "assetKey" },  // long-form only; fact-checked like other on-screen text
+  "beats": [ { "id": "hook", "say": "…", "header": ["MAY 29, 1953:", "11:30 A.M."], "scene": { … }, "stamp": { … } } ],
+  "sources": ["Author (year). Title. Publisher.", "Archive / museum page …"],
+  "assets": { "hunt": { "file": "img/hunt.jpg", "commons": "File:Exact Commons title.jpg" } }
+}
+```
+
+- `header`: 1–2 UPPER-CASE lines, ≤ 24 characters each. First line usually a date + colon.
+- `stamp` (optional, at most 2 per Short): `{ "top": "RESULT:", "main": "EMPTY-HANDED", "at": "empty" }`, main ≤ 20 chars.
+- `at` fields name a **word spoken in that beat** ("tokyo", or "tokyo#2" for the second one). The visual lands on that word. A number means seconds from the beat start.
+- `sfx` (optional): `[{ "type": "stamp|tick|paper|whoosh|glass|scratch|switch", "at": "word" }]`. Cuts, stamps, pins and routes already get sounds.
+
+## Scenes
+
+| type | use for | fields |
+|---|---|---|
+| `count` | the hook number | `value, from?, prefix?, suffix?, label, sub?, decimals?` |
+| `map` | where things happened, routes, journeys | `points[{name, lon, lat, at?, label?: left/right/above/below/none, kind?: pin/target/quiet}]`, `route?[{from, to, via?, at?, bend?, dur?}]`, `span?: [startDeg, endDeg]`, `center?: [lon, lat]`, `borders?` |
+| `photo` | archival photographs | `src` (asset key), `mode: full|print`, `focus?: [x,y] 0–1`, `zoom?: [a,b]`, `label?`, `sub?` |
+| `dossier` | introducing a person | `src, name, years?, facts?[]` (≤ 3 short facts) |
+| `bars` | comparing 2–4 quantities | `title?, items[{label, value, note?, at?, dim?}]` |
+| `timeline` | 2–5 dated events | `items[{year, label, at?}]` |
+| `versus` | either/or, claim vs fact, two people | `title?, left{lines[], foot?}, right{lines[], foot?}, at?` |
+| `quote` | a real, sourced quotation (≤ 25 words) | `text, who, when?` |
+| `broll` | video clips (archive film, Veo) | `src, ai?: true for AI footage, start?, label?` |
+| `title` | chapter card / final line | `kicker?, title` |
+
+Map notes: coordinates in decimal degrees. A map beat must not cross the 180° meridian. For points closer than ~1° apart, set `span` (e.g. `[14, 4]`) and `center` so they don't overlap. Use `kind: "target"` (red) for the place the story is about.
+
+Visual rhythm for a Short: alternate scene types; no two maps in a row unless it's a journey; at least one map and one human (photo/dossier) when images exist.
+
+## Images and footage
+
+- Prefer public-domain or CC BY / CC BY-SA files on Wikimedia Commons, US federal works (NARA, Library of Congress, DoD), and museum open-access collections. Put the exact Commons title in `assets.<key>.commons`; `npm run images` downloads it and records author and license.
+- Never NC or ND licences, never news-agency photos (AP, Getty, Reuters) unless the user licensed them.
+- AI footage (Veo) only for atmosphere that was never filmed (weather, sea, a generic street), never for real identifiable people or as a stand-in for a real photograph. Mark it `"ai": true`.
+
+## FACTS.md
+
+A table: `| Claim | Source | Status |`. One row per number, date, name, quote and causal claim. Status is `to verify` until the user checks it; only the user marks rows `verified`.

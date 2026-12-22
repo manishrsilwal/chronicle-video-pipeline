@@ -1,0 +1,240 @@
+import React from 'react';
+import {AbsoluteFill, Img, random, staticFile, useCurrentFrame, useVideoConfig} from 'remotion';
+import {brand, C, F, type Layout} from '../theme';
+import {mix, on, seg, eo} from '../anim';
+import type {CaptionGroup, Word} from '../types';
+
+/** the dark "light table": slate, a soft blue glow, faint grid */
+export const Table: React.FC<{layout: Layout; glow?: number}> = ({layout, glow = 1}) => {
+  const {W, H, content} = layout;
+  const cx = content.x + content.w / 2;
+  const cy = content.y + content.h * 0.45;
+  return (
+    <AbsoluteFill style={{background: C.bg}}>
+      <AbsoluteFill
+        style={{
+          background: `radial-gradient(ellipse ${Math.max(W, H) * 0.62}px ${Math.max(W, H) * 0.55}px at ${cx}px ${cy}px, rgba(62,84,116,${0.42 * glow}) 0%, rgba(30,42,62,${0.28 * glow}) 45%, rgba(11,14,20,0) 100%)`,
+        }}
+      />
+      <AbsoluteFill
+        style={{
+          backgroundImage:
+            'linear-gradient(rgba(160,185,220,0.045) 1px, transparent 1px), linear-gradient(90deg, rgba(160,185,220,0.045) 1px, transparent 1px)',
+          backgroundSize: '80px 80px',
+          backgroundPosition: '60px 80px',
+        }}
+      />
+    </AbsoluteFill>
+  );
+};
+
+/** grain + vignette on top of everything (cheap: one tiled PNG, shifted every frame) */
+export const Finish: React.FC<{layout: Layout}> = ({layout}) => {
+  const f = useCurrentFrame();
+  const dx = Math.floor(random('gx' + f) * 256);
+  const dy = Math.floor(random('gy' + f) * 256);
+  return (
+    <AbsoluteFill style={{pointerEvents: 'none'}}>
+      <AbsoluteFill
+        style={{
+          backgroundImage: `url(${staticFile('brand/grain.png')})`,
+          backgroundPosition: `${dx}px ${dy}px`,
+          opacity: 0.055,
+          mixBlendMode: 'overlay',
+        }}
+      />
+      <AbsoluteFill style={{background: `radial-gradient(ellipse at 50% 45%, rgba(0,0,0,0) 55%, rgba(0,0,0,0.45) 100%)`}} />
+    </AbsoluteFill>
+  );
+};
+
+/** scrims so captions and headers read over photos and video */
+export const Scrim: React.FC<{layout: Layout; a?: number}> = ({layout, a = 1}) => {
+  const short = layout.format === 'short';
+  return (
+    <AbsoluteFill style={{pointerEvents: 'none'}}>
+      <div style={{position: 'absolute', left: 0, right: 0, top: 0, height: short ? 520 : 260, background: `linear-gradient(rgba(11,14,20,${0.6 * a}), rgba(11,14,20,0))`}} />
+      <div
+        style={{
+          position: 'absolute',
+          left: 0,
+          right: 0,
+          bottom: 0,
+          height: short ? 980 : 360,
+          background: `linear-gradient(rgba(11,14,20,0), rgba(11,14,20,${0.72 * a}) 28%, rgba(11,14,20,${0.94 * a}))`,
+        }}
+      />
+    </AbsoluteFill>
+  );
+};
+
+export const Plate: React.FC<{children: React.ReactNode; style?: React.CSSProperties; size?: number; color?: string; font?: string; weight?: number}> = ({
+  children,
+  style,
+  size = 30,
+  color = C.amber,
+  font = F.mono,
+  weight = 600,
+}) => (
+  <span
+    style={{
+      display: 'inline-block',
+      background: C.plate,
+      color,
+      fontFamily: font,
+      fontWeight: weight,
+      fontSize: size,
+      lineHeight: 1.36,
+      padding: `0 ${size * 0.43}px`,
+      whiteSpace: 'nowrap',
+      ...style,
+    }}
+  >
+    {children}
+  </span>
+);
+
+/** two-line amber header, slides in, leaves before the cut */
+export const Header: React.FC<{layout: Layout; lines: string[]; t: number; dur: number}> = ({layout, lines, t, dur}) => {
+  const k = on(t, 0.05, 0.4) * (1 - seg(t, dur - 0.2, dur));
+  if (k <= 0) return null;
+  const short = layout.format === 'short';
+  return (
+    <div
+      style={{
+        position: 'absolute',
+        top: layout.headerY,
+        left: short ? 0 : layout.content.x,
+        width: short ? layout.W : undefined,
+        display: 'flex',
+        flexDirection: 'column',
+        alignItems: short ? 'center' : 'flex-start',
+        opacity: k,
+        transform: `translateX(${-24 * (1 - k)}px)`,
+      }}
+    >
+      {lines.map((s, i) => (
+        <Plate key={i} size={30}>
+          {s}
+        </Plate>
+      ))}
+    </div>
+  );
+};
+
+/** the channel's handle badge, visible the whole video */
+export const HandlePill: React.FC<{layout: Layout; handle: string; opacity?: number}> = ({layout, handle, opacity = 1}) => {
+  const {pill} = layout;
+  const w = 358;
+  const left = pill.anchor === 'center' ? pill.x - w / 2 : pill.x - w;
+  return (
+    <div
+      style={{
+        position: 'absolute',
+        left,
+        top: pill.y,
+        width: w,
+        height: 65,
+        boxSizing: 'border-box',
+        background: 'rgba(9,11,15,0.92)',
+        border: `2px solid ${C.amber}`,
+        borderRadius: 12,
+        display: 'flex',
+        alignItems: 'center',
+        gap: 14,
+        padding: '0 10px',
+        opacity,
+      }}
+    >
+      <Img src={staticFile(brand.icon)} style={{width: 46, height: 46, borderRadius: 8}} />
+      <span style={{fontFamily: F.mono, fontWeight: 500, fontSize: 27.5, color: C.ink}}>{handle}</span>
+    </div>
+  );
+};
+
+/** word-by-word captions, current word in amber (same look as the earlier Shorts) */
+export const Captions: React.FC<{layout: Layout; words: Word[]; groups: CaptionGroup[]; t: number}> = ({layout, words, groups, t}) => {
+  const g = groups.find((q) => t >= q.a && t < q.b);
+  if (!g) return null;
+  const ws = g.words.map((i) => words[i]);
+  const act = ws.reduce((k, w, i) => (t >= w.a ? i : k), -1);
+  const pop = on(t, g.a, 0.12);
+  return (
+    <div
+      style={{
+        position: 'absolute',
+        left: 0,
+        width: layout.W,
+        top: layout.captionY - layout.captionSize,
+        textAlign: 'center',
+        fontFamily: F.sans,
+        fontWeight: 800,
+        fontSize: layout.captionSize,
+        letterSpacing: 0.5,
+        textShadow: '0 3px 14px rgba(0,0,0,0.95), 0 0 2px rgba(0,0,0,0.9)',
+        transform: `scale(${mix(0.94, 1, pop)})`,
+        whiteSpace: 'nowrap',
+      }}
+    >
+      {ws.map((w, i) => (
+        <span key={i} style={{color: i === act ? C.amber : C.ink, marginRight: i < ws.length - 1 ? 12 : 0}}>
+          {w.w.toUpperCase()}
+        </span>
+      ))}
+    </div>
+  );
+};
+
+/** red rubber stamp: "RESULT: / EMPTY-HANDED" */
+export const Stamp: React.FC<{layout: Layout; t: number; t0: number; top: string; main: string; pos?: {x: number; y: number}}> = ({layout, t, t0, top, main, pos}) => {
+  const k = seg(t, t0, t0 + 0.16);
+  if (k <= 0) return null;
+  const s = mix(1.35, 1, eo(k));
+  const {content} = layout;
+  const big = Math.min(46, 900 / Math.max(main.length, 8));
+  return (
+    <div
+      style={{
+        position: 'absolute',
+        left: pos?.x ?? content.x + content.w / 2,
+        top: pos?.y ?? content.y + content.h - 70,
+        transform: `translate(-50%, -50%) rotate(-3deg) scale(${s})`,
+        opacity: k,
+        background: 'rgba(11,14,20,0.92)',
+        border: `5px solid ${C.red}`,
+        borderRadius: 6,
+        padding: 6,
+      }}
+    >
+      <div style={{border: `1.5px solid ${C.red}`, borderRadius: 3, padding: '10px 28px', textAlign: 'center', whiteSpace: 'nowrap'}}>
+        <div style={{fontFamily: F.mono, fontWeight: 600, fontSize: 24, color: '#E8746C'}}>{top}</div>
+        <div style={{fontFamily: F.sans, fontWeight: 800, fontSize: big, color: C.redText, lineHeight: 1.1}}>{main}</div>
+      </div>
+    </div>
+  );
+};
+
+/** small label plate used on maps and cards */
+export const Tag: React.FC<{children: React.ReactNode; k: number; size?: number; color?: string; style?: React.CSSProperties}> = ({children, k, size = 32, color = C.ink, style}) =>
+  k <= 0 ? null : (
+    <span
+      style={{
+        display: 'inline-block',
+        opacity: k,
+        background: C.plate,
+        borderRadius: 5,
+        padding: `${size * 0.28}px ${size * 0.45}px`,
+        fontFamily: F.sans,
+        fontWeight: 800,
+        fontSize: size,
+        color,
+        whiteSpace: 'nowrap',
+        lineHeight: 1,
+        ...style,
+      }}
+    >
+      {children}
+    </span>
+  );
+
+export const useFps = () => useVideoConfig().fps;

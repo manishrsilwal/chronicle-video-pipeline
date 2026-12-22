@@ -1,0 +1,151 @@
+{
+  "slug": "clougherty-bed-frame-raft-molasses-flood-1919",
+  "title": "Boston, 1919: The Barman Whose Bed Became a Lifeboat",
+  "hook": "On 15 January 1919, a wave of molasses swept away Martin Clougherty's home in Boston, and he used his own floating bed frame to rescue his sister.",
+  "tags": [
+    "history",
+    "boston",
+    "molasses flood",
+    "1919",
+    "survival",
+    "shorts"
+  ],
+  "formats": [
+    "short"
+  ],
+  "beats": [
+    {
+      "id": "hook",
+      "say": "Martin Clougherty was in bed on the third floor. He woke in several feet of molasses.",
+      "header": [
+        "JAN 15, 1919:",
+        "AROUND LUNCHTIME"
+      ],
+      "scene": {
+        "type": "quote",
+        "text": "It didn't dawn on me that it was molasses I was in. I thought I was overboard.",
+        "who": "Martin Clougherty"
+      }
+    },
+    {
+      "id": "home",
+      "say": "15 January 1919, Boston's North End. He had closed his bar at 4 a.m. and slept in, across from a molasses tank.",
+      "header": [
+        "BOSTON, NORTH END:",
+        "A HOME BY THE TANK"
+      ],
+      "scene": {
+        "type": "photo",
+        "src": "detailmap",
+        "mode": "print",
+        "label": "Modern map, 2005"
+      }
+    },
+    {
+      "id": "burst",
+      "say": "Around lunchtime, the tank ripped open. Over two million gallons poured out, at up to 35 miles per hour.",
+      "header": [
+        "AROUND LUNCHTIME:",
+        "THE TANK RIPS OPEN"
+      ],
+      "scene": {
+        "type": "count",
+        "value": 2,
+        "prefix": "Over ",
+        "suffix": " million",
+        "label": "Gallons of molasses",
+        "sub": "UP TO 35 MILES PER HOUR"
+      }
+    },
+    {
+      "id": "house",
+      "say": "The wave dashed his house. Thrown into the current, he nearly drowned.",
+      "header": [
+        "THE CLOUGHERTY HOUSE"
+      ],
+      "scene": {
+        "type": "photo",
+        "src": "eltrain",
+        "mode": "full",
+        "label": "Elevated train structure",
+        "sub": "1919"
+      },
+      "stamp": {
+        "top": "THE HOUSE:",
+        "main": "SWEPT AWAY",
+        "at": "dashed"
+      }
+    },
+    {
+      "id": "raft",
+      "say": "Then his bed frame floated by. He climbed on, and used it as a boat to rescue his sister, Teresa.",
+      "header": [
+        "FLOATING NEARBY:",
+        "HIS OWN BED FRAME"
+      ],
+      "scene": {
+        "type": "versus",
+        "left": {
+          "lines": [
+            "Bed",
+            "frame"
+          ],
+          "foot": "Found floating nearby"
+        },
+        "right": {
+          "lines": [
+            "Makeshift",
+            "boat"
+          ],
+          "foot": "Used to rescue Teresa"
+        },
+        "at": "boat"
+      }
+    },
+    {
+      "id": "end",
+      "say": "His mother was killed. His brother Stephen was rescued, but died in an asylum that December, the last of twenty-one victims.",
+      "header": [
+        "THE LAST OF 21 VICTIMS:",
+        "DECEMBER 1919"
+      ],
+      "scene": {
+        "type": "photo",
+        "src": "wreckage",
+        "mode": "full",
+        "label": "Boston, 15 January 1919"
+      }
+    }
+  ],
+  "sources": [
+    "Andrews, E. (2017). The Great Molasses Flood. HISTORY, A&E Television Networks (history.com).",
+    "Sohn, E. (2019). Why the Great Molasses Flood Was So Deadly. HISTORY, A&E Television Networks (history.com).",
+    "Boston.com (2019). What people saw and felt in the first moments of Boston's deadly Great Molasses Flood (boston.com).",
+    "Boston.com (2019). 'There was no escape from the wave': These are the 21 victims of the Great Boston Molasses Flood (boston.com).",
+    "Vita Brevis, American Ancestors (2019). The Great Molasses Flood (vitabrevis.americanancestors.org).",
+    "Wikipedia, 'Great Molasses Flood' (used as a map to sources)."
+  ],
+  "assets": {
+    "detailmap": {
+      "file": "img/detailmap.png",
+      "commons": "File:Boston molasses detail map.png",
+      "credit": "User:IMeowbot",
+      "license": "Public domain",
+      "url": "https://commons.wikimedia.org/wiki/File:Boston_molasses_detail_map.png"
+    },
+    "eltrain": {
+      "file": "img/eltrain.jpg",
+      "commons": "File:Boston 1919 molasses disaster - el train structure.jpg",
+      "credit": "Unknown author",
+      "license": "Public domain",
+      "url": "https://commons.wikimedia.org/wiki/File:Boston_1919_molasses_disaster_-_el_train_structure.jpg"
+    },
+    "wreckage": {
+      "file": "img/wreckage.jpg",
+      "commons": "File:BostonMolassesDisaster.jpg",
+      "credit": "BPL",
+      "license": "Public domain",
+      "url": "https://commons.wikimedia.org/wiki/File:BostonMolassesDisaster.jpg"
+    }
+  }
+}

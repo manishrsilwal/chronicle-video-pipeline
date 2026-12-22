@@ -1,0 +1,78 @@
+// Shared types: the episode file Claude/Gemini writes, and the timing file the aligner writes.
+
+export type At = string | number; // a spoken word in this beat ("tokyo", "tokyo#2") or seconds from beat start
+
+export type MapPoint = { name: string; lon: number; lat: number; at?: At; label?: 'left' | 'right' | 'above' | 'below' | 'none'; kind?: 'pin' | 'target' | 'quiet' };
+export type MapScene = {
+  type: 'map';
+  points: MapPoint[];
+  route?: { from: string; to: string; via?: string[]; at?: At; bend?: number; dur?: number }[];
+  /** degrees of longitude the view spans at the start and end of the beat (auto if omitted) */
+  span?: [number, number];
+  center?: [number, number];
+  borders?: boolean;
+  caption?: string;
+  /** lakes from OpenStreetMap; on by default for regional maps */
+  water?: boolean;
+  /** extra lines in lon/lat: a canal or river (water), a front line (front), a path (path) */
+  lines?: { path: [number, number][]; kind?: 'water' | 'front' | 'path'; at?: At }[];
+};
+export type CountScene = { type: 'count'; value: number; from?: number; prefix?: string; suffix?: string; label: string; sub?: string; decimals?: number };
+export type PhotoScene = { type: 'photo'; src: string; mode?: 'full' | 'print'; focus?: [number, number]; zoom?: [number, number]; label?: string; sub?: string };
+export type DossierScene = { type: 'dossier'; src: string; name: string; years?: string; facts?: string[] };
+export type BarsScene = { type: 'bars'; title?: string; items: { label: string; value: number; note?: string; at?: At; dim?: boolean }[]; max?: number };
+export type QuoteScene = { type: 'quote'; text: string; who: string; when?: string };
+export type VersusScene = { type: 'versus'; title?: string; left: { lines: string[]; foot?: string }; right: { lines: string[]; foot?: string }; at?: At };
+export type TimelineScene = { type: 'timeline'; items: { year: string; label: string; at?: At }[] };
+export type BrollScene = { type: 'broll'; src: string; ai?: boolean; start?: number; label?: string };
+export type TitleScene = { type: 'title'; kicker?: string; title: string };
+export type Scene = MapScene | CountScene | PhotoScene | DossierScene | BarsScene | QuoteScene | VersusScene | TimelineScene | BrollScene | TitleScene;
+
+export type SfxName = 'tick' | 'paper' | 'whoosh' | 'stamp' | 'glass' | 'switch' | 'scratch';
+
+export type Beat = {
+  id: string;
+  /** the narration for this beat, exactly as it should be spoken */
+  say: string;
+  /** two short upper-case lines in the amber header plate, e.g. ["APRIL 18, 1942:", "16 BOMBERS, ONE DECK"] */
+  header?: [string, string] | [string];
+  scene: Scene;
+  stamp?: { top: string; main: string; at?: At; /** move it off a map label or photo detail */ pos?: 'bottom' | 'left' | 'right' | 'top' };
+  sfx?: { type: SfxName; at?: At }[];
+};
+
+export type Asset = { file: string; commons?: string; credit?: string; license?: string; url?: string; ai?: boolean };
+
+export type Episode = {
+  slug: string;
+  title: string;
+  /** one sentence for the description's first line */
+  hook?: string;
+  music?: string | null;
+  voice?: { voiceName?: string; style?: string };
+  beats: Beat[];
+  sources: string[];
+  assets?: Record<string, Asset>;
+  tags?: string[];
+  /** which videos to render; default both. Long scripts: ["wide"] */
+  formats?: Format[];
+  /** a Short cut from a long video: links back to it on the end card and in the description */
+  longForm?: { slug: string; title?: string; url?: string };
+  /** YouTube thumbnail (long videos): ≤ 5 words of text, a short kicker, and which photo asset; text is fact-checked like other on-screen text */
+  thumbnail?: { text?: string; kicker?: string; src?: string };
+};
+
+export type Word = { w: string; a: number; b: number; beat: number };
+export type CaptionGroup = { words: number[]; a: number; b: number };
+export type Timings = {
+  dur: number; // narration length, seconds
+  words: Word[];
+  beats: { start: number; end: number }[];
+  captions: CaptionGroup[];
+  estimated?: boolean; // true when no real alignment was run
+};
+
+export type Credit = { what: string; author?: string; license?: string; url?: string };
+
+export type Format = 'short' | 'wide';
+export type EpisodeProps = { episode: Episode; timings: Timings; format: Format; credits: Credit[]; fps?: number };

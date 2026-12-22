@@ -1,0 +1,186 @@
+# sourced
+
+A pipeline for **fact-checked history videos**: topic → script → fact check → images → Gemini voice → word timings → Remotion render, as a **9:16 Short and a 16:9 video from the same beats**, in an archive light-table look (amber header plates, ink-route maps, stamps, word captions on Shorts (long videos carry the .srt as YouTube captions instead), handle badge, logo outro).
+
+What sets it apart: every claim in the script is checked against quoted sources before anything is voiced, and a script that fails the check never reaches the voice. Quotes must be found word for word, images must carry a free licence, and AI footage is labelled on screen.
+
+It was built for the YouTube channel Scribe of the Hour, which still runs on it, and works for any documentary or history channel.
+
+## Make it your channel
+
+```sh
+cp config/channel.example.json config/channel.json   # name, handle, contact, logo, voice, models, levels
+```
+
+- **Name, handle, contact**: shown on the badge and the thumbnail, and sent to Wikipedia and Commons, which ask automated clients to say who they are. The writer's brief (`prompts/gemini-brief.md`) is filled in from `{{name}}` and `{{handle}}`.
+- **Logo**: `brand.icon` (a square PNG under `public/`). `brand.outro` is a folder of numbered frames `00.png`…`67.png` for an animated end card, or `null` for the logo alone. `brand.endCard` is how the writer's brief describes it ("the logo end card").
+- **Look**: colours and fonts in `src/theme.ts` (see *Changing the look*).
+- **Your own files**: `episodes/`, `config/channel.json`, `queue.json` and your logo are ignored by this repository. Keep them in a second, private repository in the same folder: `sh tools/channel.sh init <remote url>` once, then `sh tools/channel.sh save "message"` (adds new and changed channel files, never renders or narration) and `sh tools/channel.sh push`. Any other git command works too: `sh tools/channel.sh log`.
+
+## Automatic mode
+
+You add topics. On the days you choose, your Mac researches the next one, writes it, checks every claim against its sources, finds licence-clean images, voices, renders, cuts 3 Shorts from a long video, uploads everything to YouTube as **private**, and sends you a notification. You read `out/REPORT.md`, spot-check, and publish.
+
+```sh
+bun run queue -- add "The Yellow Fleet: ships trapped in the Suez Canal 1967-1975"
+bun run queue -- add "The Great Molasses Flood, Boston 1919" --short
+bun run queue                                  # list; `bun run queue -- retry` re-queues failures
+sh tools/schedule-mac.sh install "Mon Thu" 09:30
+# … notification arrives …
+open episodes/<slug>/out/REPORT.md
+bun run publish -- <slug> --with-shorts        # public now
+bun run publish -- <slug> --with-shorts --at "2026-12-24T18:00:00+05:45"   # or scheduled
+```
+
+Run one topic now instead: `bun run auto -- "topic"` (`--short` for a Short only, `--no-upload` to stop before YouTube).
+
+What it does, in order:
+1. **Research**: the pipeline fetches the topic's Wikipedia article and the pages it cites (free, see *Research modes*), and Gemini picks the exact moment, timeline, people, numbers, coordinates and sources → `topic.md`.
+2. **Images**: searches Wikimedia Commons and keeps only public-domain / CC0 / CC BY / CC BY-SA files ≥ 1000 px. The script may use only those, so no invented file names.
+3. **Script** with the full brief and the past-episodes log (so hooks and structure don't repeat).
+4. **Fact-check**: every claim in the narration and on screen is pulled out and checked against the sources; a claim counts as confirmed only with a word-for-word quote that the pipeline finds in a source. Contradicted claims are corrected, unconfirmed ones cut, the script re-checked: up to 3 rounds. If more than a few claims still fail, the topic stops and is marked failed. Nothing half-checked is rendered.
+5. Voice (Enzo) → word timings → check → storyboard → render. A long video gets 3 Shorts, each fact-checked again.
+6. **Private upload** with title, description (chapters, sources, credits), English captions and the AI-content flag. The Short descriptions link to the long video.
+7. `out/REPORT.md` lists what to spot-check, the private links and the publish command.
+
+Nothing is made public until you run `publish`. Two things stay manual: setting each Short's Related video in YouTube Studio (the API can't), and anything you'd rather judge yourself.
+
+### Research modes
+`config/channel.json` → `research.mode`:
+- **`sources`** (default, works on the free tier): Wikipedia + up to 6 pages it cites (archives, .gov, .edu and big publishers first) are saved to `sources.json`. Gemini writes and checks only from that text; every confirmed claim in `FACTS.md` has its quote. Claims that rest on Wikipedia alone are marked **WIKIPEDIA ONLY**: check those first. The pipeline checks that a quote exists, not that it proves the claim, so still open a few rows.
+- **`search`** (needs billing): Gemini searches Google itself. Free for the first 5,000 searches a month, then about $14 per 1,000.
+
+The free tier allows only a few Gemini requests a minute and a small daily number, so text calls are spaced 13 s apart (`gemini.minIntervalMs`). A Short takes about 5–12 text calls; a long video with 3 Shorts can exceed one day's free allowance. If a run stops with 429, wait for the daily reset (or set `"mode": "search"` after turning on billing).
+
+### Who writes the text
+`config/channel.json` → `text.provider`:
+- **`claude`** (current): research notes, script, claim lists and the source fact-check run on Claude Code headless (`claude -p`, model `claude.textModel`, default Sonnet), with no tools, in an empty folder. They use your plan's monthly Agent SDK credit, and each step logs what it cost. Gemini only voices the narration.
+- **`gemini`**: everything on Gemini (needs billing to be dependable: the free tier allows 20 text requests a day).
+
+Answers are saved for 48 h in `.cache/gemini`, so a re-run after a failure doesn't pay twice. Pass `--fresh` to ignore them.
+
+**A model per task.** `claude.models` gives each step its own model: `research`, `script`, `extract` (the claim list), `factCheck`, `revise`, `cut`, `cutdowns`, `review` (empty = the CLI's default). A step left out uses `claude.textModel`. Use aliases (`opus`, `sonnet`, `haiku`, which always mean the newest) or exact ids (`claude-opus-5-6`). A model id the CLI doesn't know falls back to `textModel` with a warning instead of failing the run. Saved answers are kept per model, so changing one step's model re-asks only that step. REPORT.md lists the credit per step and model.
+
+**Before moving `factCheck` or `extract` to another model**, run the proof set: `npx tsx scripts/lib/models.check.ts sonnet haiku opus`. It checks 40 claims with known answers against a frozen source pack (`scripts/lib/models.fixture.json`), including the traps real runs hit: hedged quotes, causes, details the sources disagree on (and the same details stated as a range or with whose figure it is), a wrong attribution. A model passes with no false confirmation at all and ≥ 95 % overall (a true claim left unconfirmed only costs a revision round; a false one confirmed reaches the voice). For `extract`, run `npx tsx scripts/lib/models.check.ts extract sonnet haiku opus`: every one of 20 details in a fixed Short (`scripts/lib/models.extract.fixture.json`) must appear in the claim list, because a detail left off the list is never checked. Those two steps decide what reaches the voice; the gate, quote search and cut check are code and don't depend on the model.
+
+### Second check by Claude
+After Gemini's check, Claude Code runs headless on your Mac (`claude -p`). It searches the web for every claim and checks that Gemini's quotes really support the claims. Then it edits the script: it fixes or cuts what fails, may add up to 3 sourced details, and tightens the wording. It can only search and read the web: no shell and no file edits. The pipeline then:
+- fetches every page Claude quoted and checks that the quote is really there,
+- keeps Claude's edit only if the episode is still valid (schema, length, assets),
+- stops the topic if Claude found errors but its edit is unusable.
+Results are in FACTS.md ("Second check by Claude") and REPORT.md.
+
+- Needs Claude Code installed and logged in on this Mac (`claude` once in a terminal). Headless runs use your plan's monthly Agent SDK credit, separate from your chat limits; claim it on claude.ai if you haven't.
+- `ANTHROPIC_API_KEY` is removed from Claude's environment so it never bills a pay-as-you-go key (`claude.useApiKey` to change).
+- Off: `"claude": {"enabled": false}` or `SOURCED_CLAUDE=0`. If `claude` isn't found by the schedule, set `claude.path` (find it with `which claude`).
+- For a script you made by hand: `bun run review -- <slug>` (keeps the old version as episode.before-claude.json; re-voice after).
+
+### Instagram, Facebook and TikTok
+`bun run publish -- <slug>` makes the video public on YouTube and then posts the vertical video to:
+- **Instagram** as a Reel (also shown in the feed),
+- your **Facebook Page** as a Reel,
+- **TikTok** as a draft in your TikTok inbox: open the app, tap the notification, paste the caption (it's on your clipboard and in `out/tiktok-caption.txt`) and post. TikTok only lets audited apps post directly; drafts need no audit.
+
+Each post is recorded in `out/social.json`, so a second publish never posts twice. `bun run social -- <slug>` retries only what failed; `--only instagram,tiktok` picks platforms; `--no-social` on publish skips them all. With `publish --at`, the other platforms are not scheduled: run `bun run social -- <slug>` at that time. Long (16:9) videos go to your **Facebook Page as a video** (Facebook's API accepts only 3–90 s vertical videos as Reels), recorded as `facebookLong`; Instagram and TikTok get their Shorts only. So `publish -- <slug> --with-shorts` puts the long video on YouTube and Facebook, and each Short on YouTube, Facebook, Instagram and TikTok.
+
+**One-time setup** (tokens are saved in `.cache/social/`, private):
+1. **Instagram + Facebook (one login):** switch Instagram to a Creator account and link it to your Facebook Page. Create a Meta app (use case *Other* → type *Business*), add the **Instagram** product with *API setup with Facebook login*, and put the app's ID and secret (App settings → Basic) in `.env` as `META_APP_ID` / `META_APP_SECRET`. In Graph API Explorer pick your app, add `pages_show_list`, `pages_read_engagement`, `pages_manage_posts`, `instagram_basic`, `instagram_content_publish`, `business_management`, Generate Access Token (tick your Page and Instagram account), then run `bun run social-auth meta` and paste it. The saved Page token doesn't expire.
+2. **TikTok:** at developers.tiktok.com create an app with **Login Kit** and **Content Posting API** (Upload; Direct Post not needed), scopes `user.info.basic` and `video.upload`. It needs a website with Terms and Privacy pages and a redirect URI on that site (any https page, e.g. `https://yoursite/tiktok-callback`; it may show "not found"). Put `TIKTOK_CLIENT_KEY`, `TIKTOK_CLIENT_SECRET`, `TIKTOK_REDIRECT_URI` in `.env`, submit the app for review, and once approved run `bun run social-auth tiktok`.
+3. `bun run social-auth status` shows what's connected. Anything not connected is skipped with a warning.
+
+The Meta app can stay in Development mode: it only posts to your own accounts.
+
+### Thumbnails
+Long videos get `out/thumbnail.jpg` (1280×720) when they render: one of the episode's photos, short text and the channel mark. The script sets it with `"thumbnail": {"text": "≤ 5 words", "kicker": "PLACE · YEAR", "src": "assetKey"}` (the text is fact-checked like other on-screen text; without it the title is used). `upload` sets it on YouTube; `bun run thumbnail -- <slug>` re-renders it and sets it on a video that's already up. YouTube only accepts custom thumbnails from a channel with **intermediate features**: YouTube Studio → Settings → Channel → Feature eligibility → verify your phone number (once). Shorts don't get one (YouTube picks a frame).
+
+### Connect YouTube (once)
+In console.cloud.google.com, with your project selected:
+1. **APIs & Services → Library** → search "YouTube Data API v3" → **Enable**.
+2. **Google Auth Platform → Branding**: app name (e.g. "My Channel pipeline"), user support email, developer contact email → **Save**. Don't upload a logo (a logo triggers Google's verification review).
+3. **Audience**: user type **External** → **Add users** → your channel's Google account. Then **Publish app** → Confirm. If Publish app is greyed out, leave it in Testing: everything works, but the login lasts 7 days (the pipeline warns you 2 days before; rerun `bun run youtube-auth`).
+4. **Data Access → Add or remove scopes** → under "Manually add scopes" paste both lines → **Add to table → Update → Save**:
+   ```
+   https://www.googleapis.com/auth/youtube.upload
+   https://www.googleapis.com/auth/youtube.force-ssl
+   ```
+5. **Clients → Create client** → Application type **Desktop app** → Create → **Download JSON** right away (the secret is shown only once). Put `client_id` and `client_secret` in `.env` as `YOUTUBE_CLIENT_ID` and `YOUTUBE_CLIENT_SECRET`.
+6. `bun run youtube-auth` → sign in with the channel's account → "Google hasn't verified this app" → **Advanced → Go to … (unsafe)** → if asked, pick your channel → Allow.
+
+Google's docs say uploads from API projects that haven't passed YouTube's audit may be locked to private. That doesn't affect this pipeline's private uploads; if `publish` is refused, publish from YouTube Studio (or apply for the audit, which is free).
+
+## One-time setup (Mac)
+
+```sh
+git clone <this repository> && cd sourced
+npm install
+cp .env.example .env        # then paste your Gemini API key (aistudio.google.com → Get API key)
+```
+
+The first `npm run align` downloads whisper.cpp and the `base.en` model (~150 MB) into `.cache/`, and builds it, which needs Xcode command-line tools (`xcode-select --install`). The first render downloads Remotion's headless Chrome. Optional: `brew install ffmpeg` gives you the one-image storyboard.
+
+## Making an episode
+
+```sh
+npm run new -- hindenburg-1937 "The Hindenburg's last 34 seconds"
+# 1. fill episodes/hindenburg-1937/topic.md with the moment, people, numbers, sources
+# 2. write the script — one of:
+npm run brief  -- hindenburg-1937                   # builds out/gemini-prompt.md and copies it: paste into Gemini
+npm run import -- hindenburg-1937                   # copy Gemini's JSON answer first (or pass answer.json)
+#    → episode.json, FACTS.md (to verify), MEDIA.md (image searches + Veo prompts)
+npm run script -- hindenburg-1937                   # same two steps through the Gemini API
+claude "Write episodes/hindenburg-1937/episode.json and FACTS.md from topic.md, following CLAUDE.md"
+# 3. check facts yourself: mark FACTS.md rows "verified"
+npm run images -- hindenburg-1937                   # Commons downloads + credits
+npm run align  -- hindenburg-1937 --estimate        # rough timings for a preview
+npm run stills -- hindenburg-1937                   # out/storyboard-short.jpg / -wide.jpg
+npm run voice  -- hindenburg-1937                   # Gemini TTS → narration.wav (listen to it)
+npm run align  -- hindenburg-1937                   # real word timings from the recording
+npm run render -- hindenburg-1937                   # out/<slug>-short.mp4 and -wide.mp4, .srt, description.txt
+```
+
+`npm run all -- <slug>` does images → voice → align → render in one go. `npm run studio -- <slug>` opens Remotion Studio to scrub through it.
+
+The voice is set in `config/channel.json` (`voiceName`, default `Enzo`). Library voices are looked up by name; `npm run voices -- Enzo` lists matches and their ids if the lookup picks the wrong one (paste the id into `voiceName`).
+
+Using audio you made in AI Studio, or your own recording? `npm run voice -- <slug> --file "~/Downloads/Generated Audio.wav"`. The audio has to follow the script; `align` warns you if it doesn't.
+
+Quick look before a full render: `npm run render -- <slug> --short --draft` (half resolution, fast).
+
+## What you get in `episodes/<slug>/out/`
+- `<slug>-short.mp4` 1080×1920 and `<slug>-wide.mp4` 1920×1080, H.264, AAC 320k, voice at about −16 LUFS
+- `<slug>.srt` phrase captions for upload
+- `description.txt` with sources, image credits and (if any AI footage) the disclosure reminder
+- `credits.json`, `stills/`, `storyboard-*.jpg`
+
+## Long videos and their Shorts
+Long video first (10–15 min, `"formats": ["wide"]`, `title` beats become YouTube chapters in `description.txt`). Then cut Shorts from it:
+
+```sh
+npm run cutdowns      -- yellow-fleet-suez-1967 --count 3   # prompt copied: paste into Gemini
+npm run import-shorts -- yellow-fleet-suez-1967             # copy Gemini's answer first
+# → episodes/yellow-fleet-suez-1967-short-1 … -3, linked back, sharing the long video's images
+npm run all -- yellow-fleet-suez-1967-short-1
+```
+
+Each Short stands alone and ends with one line pointing to the long video. Its end card shows "FULL STORY ON THE CHANNEL ▸ <title>", and its description opens with the link. After the long video is up, put its URL in each Short's `episode.json` → `longForm.url` and run `npm run describe -- <slug>`. Every `description.txt` ends with an upload checklist (AI disclosure, Related video, chapters, subtitles); delete it before posting.
+
+Tip: test topics with Shorts first; make the long video about the one that wins.
+
+## What Gemini is told
+`prompts/gemini-brief.md` is the full brief: what the pipeline does automatically, the channel formula, truth rules (no invented quotes/numbers, a specific source for every claim, `to verify` status), the anti-repetition rules (hook patterns, scene order, banned phrases), exact JSON format and scene limits, and a self-check. `npm run brief` adds a log of every past episode (titles, first/last lines, scene order, plus the pre-pipeline episodes listed in `config/channel.json` → `pastEpisodes`) so each new script differs. Add an episode to `pastEpisodes` if you make one outside the pipeline.
+
+## Map data
+Land and borders: Natural Earth (public domain). Lakes: OpenStreetMap via @geo-maps/earth-lakes-1km (ODbL: the description credits "© OpenStreetMap contributors" automatically), stored as 10° tiles in `public/brand/geo/lakes/` and drawn on regional maps. Canals, rivers and front lines go in a map beat's `lines`. To rebuild the lakes: `npm i --no-save @geo-maps/earth-lakes-1km && node tools/build-lakes-extract.mjs && node tools/build-lakes-tiles.mjs /tmp/lakes-1km.json public/brand/geo/lakes`.
+
+## Changing the look
+- Colours, fonts, safe zones: `src/theme.ts`
+- Header plate, badge, captions, stamp, grain: `src/components/chrome.tsx`
+- Scenes: `src/scenes/` (map in `MapScene.tsx`, the rest in `cards.tsx`)
+- Voice, models, music and SFX levels, end-card length: `config/channel.json`
+- Sounds and the default music bed are generated by `tools/make_sfx.py` (no rights to clear). Drop your own music into the episode folder and set `"music": "music.mp3"` in episode.json, or `"music": null` for none.
+
+## Sample
+`episodes/everest-1953` is a complete sample Short (rendered with silent narration, so it can be checked before any API key exists). Run `npm run voice -- everest-1953` then `align` and `render` to hear it end to end. Its FACTS.md shows what is checked and what still needs checking.
+
+## Uploading
+Uploads stay manual. Paste `description.txt`, upload the `.srt`, and tick "altered or synthetic content" whenever `check` warned about AI footage.

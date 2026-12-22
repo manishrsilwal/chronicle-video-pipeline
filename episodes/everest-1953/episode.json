@@ -1,0 +1,97 @@
+{
+  "slug": "everest-1953",
+  "title": "The 15 Minutes on Top of Everest (1953)",
+  "hook": "Hillary and Tenzing reached the summit of Everest at 11:30 a.m. on 29 May 1953 and spent 15 minutes there. The news then had to get to London in code.",
+  "tags": ["history", "everest", "nepal", "shorts"],
+  "beats": [
+    {
+      "id": "hook",
+      "say": "May 29th, 1953. Eleven-thirty in the morning. Two men reach the top of Everest — and they have just fifteen minutes before their oxygen runs low.",
+      "header": ["MAY 29, 1953:", "11:30 A.M."],
+      "scene": { "type": "count", "value": 15, "label": "Minutes on the summit", "sub": "MOUNT EVEREST · 8,848 M" }
+    },
+    {
+      "id": "failures",
+      "say": "Eight expeditions had already failed. In 1924, Mallory and Irvine vanished near the top. In 1952, a Swiss team with Tenzing Norgay stalled about two hundred and fifty metres short.",
+      "header": ["BEFORE 1953:", "EIGHT FAILED EXPEDITIONS"],
+      "scene": {
+        "type": "timeline",
+        "items": [
+          { "year": "1921", "label": "First British reconnaissance", "at": "eight" },
+          { "year": "1924", "label": "Mallory & Irvine vanish", "at": "mallory" },
+          { "year": "1952", "label": "Swiss: ~250 m short", "at": "swiss" }
+        ]
+      }
+    },
+    {
+      "id": "oxygen",
+      "say": "So the British came back in 1953 with nearly ten times as much bottled oxygen.",
+      "header": ["BOTTLED OXYGEN:", "1952 VS 1953"],
+      "scene": {
+        "type": "bars",
+        "title": "Oxygen carried, litres",
+        "items": [
+          { "label": "20,000 L", "value": 20000, "note": "Swiss, 1952", "dim": true, "at": "british" },
+          { "label": "193,000 L", "value": 193000, "note": "British, 1953", "at": "ten" }
+        ]
+      }
+    },
+    {
+      "id": "pair",
+      "say": "The summit pair: Edmund Hillary, a beekeeper from New Zealand, and Tenzing Norgay, the man who had already climbed higher than anyone alive.",
+      "header": ["THE SUMMIT PAIR:", "HILLARY & TENZING"],
+      "scene": {
+        "type": "versus",
+        "left": { "lines": ["Edmund", "Hillary"], "foot": "Beekeeper, New Zealand" },
+        "right": { "lines": ["Tenzing", "Norgay"], "foot": "Altitude record, 1952" },
+        "at": "tenzing"
+      }
+    },
+    {
+      "id": "code",
+      "say": "The news came down in code: snow conditions bad. A runner carried it to the radio at Namche Bazaar, and on it went to Kathmandu.",
+      "header": ["MAY 30, 1953:", "NEWS LEAVES BASE CAMP"],
+      "scene": {
+        "type": "map",
+        "span": [14, 4.2],
+        "center": [86.2, 27.85],
+        "points": [
+          { "name": "Everest", "lon": 86.925, "lat": 27.9881, "kind": "target", "at": "news", "label": "right" },
+          { "name": "Namche Bazaar", "lon": 86.714, "lat": 27.8069, "at": "namche", "label": "below" },
+          { "name": "Kathmandu", "lon": 85.324, "lat": 27.7172, "at": "kathmandu", "label": "left" }
+        ],
+        "route": [
+          { "from": "Everest", "to": "Namche Bazaar", "at": "runner", "dur": 1.0, "bend": 0.4 },
+          { "from": "Namche Bazaar", "to": "Kathmandu", "at": "went", "dur": 1.2 }
+        ],
+        "borders": true
+      },
+      "stamp": { "top": "CODED MESSAGE:", "main": "SNOW CONDITIONS BAD", "at": "snow" }
+    },
+    {
+      "id": "london",
+      "say": "From there, it reached London on the morning of the Queen's coronation.",
+      "header": ["JUNE 2, 1953:", "CORONATION DAY"],
+      "scene": {
+        "type": "map",
+        "points": [
+          { "name": "Kathmandu", "lon": 85.324, "lat": 27.7172, "label": "below" },
+          { "name": "London", "lon": -0.1278, "lat": 51.5074, "at": "london", "label": "above" }
+        ],
+        "route": [{ "from": "Kathmandu", "to": "London", "at": "reached", "dur": 1.6, "bend": 0.22 }]
+      }
+    },
+    {
+      "id": "end",
+      "say": "Fifteen minutes on the roof of the world. Then they turned around and started the long climb down.",
+      "scene": { "type": "title", "kicker": "The top of the world", "title": "15 minutes" }
+    }
+  ],
+  "sources": [
+    "Hunt, J. (1953). The Ascent of Everest. Hodder & Stoughton.",
+    "NZHistory, 'Hillary and Tenzing reach summit of Everest', Ministry for Culture and Heritage (nzhistory.govt.nz).",
+    "Wikipedia, '1953 British Mount Everest expedition' and '1952 Swiss Mount Everest expedition' (used as a map to sources).",
+    "HISTORY.com, 'Edmund Hillary and Tenzing Norgay reach Everest summit'."
+  ],
+  "assets": {}
+}

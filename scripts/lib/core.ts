@@ -1,0 +1,245 @@
+import fs from 'node:fs';
+import path from 'node:path';
+import {execFileSync, spawnSync} from 'node:child_process';
+import {fileURLToPath} from 'node:url';
+import type {CaptionGroup, Episode, Timings, Word} from '../../src/types';
+
+export const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
+export const channel = JSON.parse(fs.readFileSync(path.join(ROOT, 'config/channel.json'), 'utf8'));
+/** sent to Wikipedia, Commons and source sites, which ask automated clients to say who they are */
+export const userAgent = `sourced/1.0 (${channel.contact ?? channel.name ?? 'video pipeline'})`;
+/** a prompt file with {{name}} and {{handle}} filled from config/channel.json */
+export const readPrompt = (file: string) =>
+  fs.readFileSync(path.join(ROOT, 'prompts', file), 'utf8').replaceAll('{{name}}', channel.name).replaceAll('{{handle}}', channel.handle).replaceAll('{{endCard}}', channel.brand?.endCard ?? 'the logo end card');
+export const epDir = (slug: string) => path.join(ROOT, 'episodes', slug);
+export const outDir = (slug: string) => path.join(epDir(slug), 'out');
+
+export const readJson = <T>(p: string): T => JSON.parse(fs.readFileSync(p, 'utf8'));
+export const writeJson = (p: string, v: unknown) => {
+  fs.mkdirSync(path.dirname(p), {recursive: true});
+  fs.writeFileSync(p, JSON.stringify(v, null, 2) + '\n');
+};
+export const readEpisode = (slug: string): Episode => {
+  const p = path.join(epDir(slug), 'episode.json');
+  if (!fs.existsSync(p)) throw new Error(`No episode.json in episodes/${slug}. Write one (Claude Code or "npm run script -- ${slug}") first.`);
+  return readJson<Episode>(p);
+};
+
+export const log = (...a: unknown[]) => console.log('\x1b[33m▸\x1b[0m', ...a);
+export const warn = (...a: unknown[]) => console.log('\x1b[31m!\x1b[0m', ...a);
+
+/** load GEMINI_API_KEY etc. from .env without a dependency */
+export const loadEnv = () => {
+  const p = path.join(ROOT, '.env');
+  if (!fs.existsSync(p)) return;
+  for (const line of fs.readFileSync(p, 'utf8').split('\n')) {
+    const m = line.match(/^\s*([A-Z0-9_]+)\s*=\s*(.*)\s*$/);
+    if (m && !process.env[m[1]]) process.env[m[1]] = m[2].replace(/^["']|["']$/g, '');
+  }
+};
+
+/** Remotion ships its own ffmpeg, so nothing extra to install */
+export const ffmpeg = (args: string[]) => execFileSync('npx', ['remotion', 'ffmpeg', '-hide_banner', '-loglevel', 'error', '-y', ...args], {cwd: ROOT, stdio: ['ignore', 'pipe', 'inherit']});
+
+/* ---------------- words ---------------- */
+
+/** split narration into display words; dashes and stray punctuation stick to the previous word */
+export const splitWords = (say: string) => {
+  const raw = say.replace(/\s+—\s+/g, '— ').replace(/\s+/g, ' ').trim().split(' ');
+  const out: string[] = [];
+  for (const w of raw) {
+    if (!/[A-Za-z0-9]/.test(w) && out.length) out[out.length - 1] += w;
+    else out.push(w);
+  }
+  return out;
+};
+export const scriptWords = (ep: Episode) => ep.beats.flatMap((b, i) => splitWords(b.say).map((w) => ({w, beat: i})));
+export const fullScript = (ep: Episode) => ep.beats.map((b) => b.say.trim()).join('\n\n');
+export const wordCount = (ep: Episode) => scriptWords(ep).length;
+export const nrm = (s: string) => s.toLowerCase().normalize('NFKD').replace(/[^a-z0-9]/g, '');
+
+/* ---------------- wav ---------------- */
+
+export const wavFromPcm16 = (pcm: Buffer, rate = 24000, ch = 1) => {
+  const h = Buffer.alloc(44);
+  h.write('RIFF', 0);
+  h.writeUInt32LE(36 + pcm.length, 4);
+  h.write('WAVE', 8);
+  h.write('fmt ', 12);
+  h.writeUInt32LE(16, 16);
+  h.writeUInt16LE(1, 20);
+  h.writeUInt16LE(ch, 22);
+  h.writeUInt32LE(rate, 24);
+  h.writeUInt32LE(rate * ch * 2, 28);
+  h.writeUInt16LE(ch * 2, 32);
+  h.writeUInt16LE(16, 34);
+  h.write('data', 36);
+  h.writeUInt32LE(pcm.length, 40);
+  return Buffer.concat([h, pcm]);
+};
+
+/** duration of a PCM wav, read from its header */
+export const wavDuration = (p: string) => {
+  const b = fs.readFileSync(p);
+  let off = 12, rate = 0, block = 0;
+  while (off < b.length - 8) {
+    const id = b.toString('ascii', off, off + 4), size = b.readUInt32LE(off + 4);
+    if (id === 'fmt ') {
+      rate = b.readUInt32LE(off + 12);
+      block = b.readUInt16LE(off + 20);
+    }
+    if (id === 'data') return Math.min(size, b.length - off - 8) / (rate * block);
+    off += 8 + size + (size % 2);
+  }
+  throw new Error('not a PCM wav: ' + p);
+};
+
+/* ---------------- timings ---------------- */
+
+const PAUSE = (w: string) => (/[.!?]["”’]?$/.test(w) ? 0.42 : /[,;:—–]$/.test(w) ? 0.2 : 0);
+
+/** spread the script over a duration by word length and punctuation; used before real alignment */
+export const estimateWords = (ep: Episode, dur: number): Word[] => {
+  const sw = scriptWords(ep);
+  const weight = sw.map(({w}) => 0.12 + 0.055 * w.replace(/[^A-Za-z0-9]/g, '').length + (/\d/.test(w) ? 0.25 : 0));
+  const pauses = sw.map(({w}, i) => PAUSE(w) + (i < sw.length - 1 && sw[i + 1].beat !== sw[i].beat ? 0.25 : 0));
+  const total = weight.reduce((a, b) => a + b, 0) + pauses.reduce((a, b) => a + b, 0);
+  const s = (dur - 0.2) / total;
+  let t = 0.1;
+  return sw.map(({w, beat}, i) => {
+    const a = t, b = t + weight[i] * s;
+    t = b + pauses[i] * s;
+    return {w, a: +a.toFixed(3), b: +b.toFixed(3), beat};
+  });
+};
+
+/** align recognised words (with times) to the script words; unmatched script words are interpolated */
+export const alignWords = (ep: Episode, rec: {text: string; a: number; b: number}[], dur: number): Word[] => {
+  const sw = scriptWords(ep);
+  const S = sw.map((x) => nrm(x.w)), R = rec.map((x) => nrm(x.text));
+  const n = S.length, m = R.length;
+  const sim = (a: string, b: string) => (a === b ? 2 : a && b && (a.startsWith(b) || b.startsWith(a)) ? 1 : /^\d+$/.test(a) && /[a-z]/.test(b) ? 0 : -1);
+  const G = -0.6;
+  const D = Array.from({length: n + 1}, () => new Float32Array(m + 1));
+  const P = Array.from({length: n + 1}, () => new Uint8Array(m + 1));
+  for (let i = 1; i <= n; i++) (D[i][0] = i * G), (P[i][0] = 1);
+  for (let j = 1; j <= m; j++) (D[0][j] = j * G), (P[0][j] = 2);
+  for (let i = 1; i <= n; i++)
+    for (let j = 1; j <= m; j++) {
+      const d = D[i - 1][j - 1] + sim(S[i - 1], R[j - 1]), u = D[i - 1][j] + G, l = D[i][j - 1] + G;
+      if (d >= u && d >= l) (D[i][j] = d), (P[i][j] = 0);
+      else if (u >= l) (D[i][j] = u), (P[i][j] = 1);
+      else (D[i][j] = l), (P[i][j] = 2);
+    }
+  const match: (number | null)[] = new Array(n).fill(null);
+  for (let i = n, j = m; i > 0 || j > 0; ) {
+    const p = P[i][j];
+    if (i > 0 && j > 0 && p === 0) {
+      if (sim(S[i - 1], R[j - 1]) >= 0) match[i - 1] = j - 1;
+      i--, j--;
+    } else if (i > 0 && (j === 0 || p === 1)) i--;
+    else j--;
+  }
+  const out: Word[] = sw.map(({w, beat}, i) => ({w, beat, a: match[i] !== null ? rec[match[i]!].a : NaN, b: match[i] !== null ? rec[match[i]!].b : NaN}));
+  // fill gaps by interpolating between known neighbours
+  for (let i = 0; i < n; i++) {
+    if (!isNaN(out[i].a)) continue;
+    let j = i;
+    while (j < n && isNaN(out[j].a)) j++;
+    const left = i > 0 ? out[i - 1].b : 0.05, right = j < n ? out[j].a : dur - 0.05, k = j - i;
+    for (let q = 0; q < k; q++) {
+      out[i + q].a = left + ((right - left) * q) / k;
+      out[i + q].b = left + ((right - left) * (q + 1)) / k;
+    }
+  }
+  return out.map((x) => ({...x, a: +x.a.toFixed(3), b: +Math.max(x.a + 0.05, x.b).toFixed(3)}));
+};
+
+/** pauses in a recording, from ffmpeg's silencedetect (Remotion's ffmpeg has it) */
+export const silences = (wav: string, noiseDb = -40, minDur = 0.2) => {
+  const r = spawnSync('npx', ['remotion', 'ffmpeg', '-hide_banner', '-nostats', '-i', wav, '-af', `silencedetect=noise=${noiseDb}dB:d=${minDur}`, '-f', 'null', '-'], {cwd: ROOT, encoding: 'utf8'});
+  const out: [number, number][] = [];
+  let start: number | null = null;
+  for (const m of (r.stderr ?? '').matchAll(/silence_(start|end): ([\d.]+)/g)) {
+    if (m[1] === 'start') start = +m[2];
+    else if (start !== null) out.push([start, +m[2]]), (start = null);
+  }
+  return out;
+};
+
+/** whisper gives good word starts but poor ends: pull starts out of pauses, end each word where the next begins or a pause starts */
+export const snapToSilences = (words: Word[], sil: [number, number][], dur: number): Word[] => {
+  const w = words.map((x) => ({...x}));
+  for (const x of w) {
+    const s = sil.find(([a, b]) => x.a >= a - 0.02 && x.a < b);
+    if (s) x.a = s[1];
+  }
+  // the first word after a pause starts when the pause ends
+  for (let i = 1; i < w.length; i++) {
+    const p = sil.find(([a, b]) => a > w[i - 1].a && b < w[i].a && w[i].a - b < 1.5);
+    if (p) w[i].a = p[1];
+  }
+  for (let i = 1; i < w.length; i++) if (w[i].a < w[i - 1].a + 0.04) w[i].a = w[i - 1].a + 0.04;
+  for (let i = 0; i < w.length; i++) {
+    const next = w[i + 1]?.a ?? dur;
+    const pause = sil.find(([a]) => a > w[i].a + 0.05 && a < next);
+    w[i].b = +Math.max(w[i].a + 0.05, pause ? pause[0] : next - 0.02).toFixed(3);
+    w[i].a = +w[i].a.toFixed(3);
+  }
+  return w;
+};
+
+/** caption chunks: at most 3 words and ~17 characters, broken after punctuation */
+export const captionGroups = (words: Word[], maxChars = 17): CaptionGroup[] => {
+  const out: CaptionGroup[] = [];
+  let cur: number[] = [];
+  const flush = () => {
+    if (cur.length) out.push({words: cur, a: words[cur[0]].a, b: 0});
+    cur = [];
+  };
+  words.forEach((w, i) => {
+    const len = [...cur.map((k) => words[k].w), w.w].join(' ').length;
+    if (cur.length && (cur.length >= 3 || len > maxChars || words[cur[0]].beat !== w.beat)) flush();
+    cur.push(i);
+    if (/[.,;?!:—]["”’]?$/.test(w.w)) flush();
+  });
+  flush();
+  out.forEach((g, i) => {
+    const last = words[g.words[g.words.length - 1]];
+    const next = out[i + 1]?.a ?? last.b + 0.6;
+    g.b = +Math.min(next, last.b + 0.35).toFixed(3);
+  });
+  return out;
+};
+
+export const buildTimings = (ep: Episode, words: Word[], dur: number, estimated: boolean): Timings => ({
+  dur: +dur.toFixed(3),
+  words,
+  beats: ep.beats.map((_, i) => {
+    const ws = words.filter((w) => w.beat === i);
+    return {start: ws[0]?.a ?? 0, end: ws[ws.length - 1]?.b ?? 0};
+  }),
+  captions: captionGroups(words),
+  estimated,
+});
+
+/* ---------------- srt ---------------- */
+const ts = (s: number) => {
+  const ms = Math.round(s * 1000), h = Math.floor(ms / 3600000), m = Math.floor((ms % 3600000) / 60000), sec = Math.floor((ms % 60000) / 1000);
+  return `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}:${String(sec).padStart(2, '0')},${String(ms % 1000).padStart(3, '0')}`;
+};
+/** phrase-length cues for platform uploads (burned-in captions are shorter) */
+export const toSrt = (t: Timings) => {
+  const cues: {a: number; b: number; text: string}[] = [];
+  let cur: Word[] = [];
+  t.words.forEach((w, i) => {
+    cur.push(w);
+    const nx = t.words[i + 1];
+    const len = cur.map((x) => x.w).join(' ').length;
+    if (!nx || (/[.,;?!:—]["”’]?$/.test(w.w) && len > 12) || len > 42 || nx.beat !== w.beat) {
+      cues.push({a: cur[0].a, b: Math.min(w.b + 0.3, nx?.a ?? w.b + 0.6), text: cur.map((x) => x.w).join(' ')});
+      cur = [];
+    }
+  });
+  return cues.map((c, i) => `${i + 1}\n${ts(c.a)} --> ${ts(c.b)}\n${c.text}\n`).join('\n');
+};
