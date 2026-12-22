@@ -21,6 +21,7 @@ This folder turns a researched topic into a finished history video, rendered as 
 7. Tell the user to verify FACTS.md and run `npm run voice`, `npm run align`, `npm run render` (or `npm run all`).
 
 ## Rules
+- Episode and channel files (episodes/, config/channel.json, queue.json, logo, outro) never go into the engine repo: save them with `sh tools/channel.sh save`. `tools/engine-guard.sh` hooks refuse them; never bypass with `--no-verify`.
 - Never invent quotes, dialogue or numbers. If a fact can't be sourced, cut it.
 - Never use NC/ND-licensed or news-agency images. Never generate realistic AI images of real people.
 - AI footage must be flagged `"ai": true` (it gets an on-screen label and an upload reminder).

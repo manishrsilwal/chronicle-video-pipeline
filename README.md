@@ -186,6 +186,10 @@ Rules:
 
 Example: `episodes/_recon-test` (the Bridgeton mine, 24 July 1987).
 
+## Keeping your channel out of the engine
+
+If you keep your own episodes next to the engine (see `tools/channel.sh`), run `sh tools/engine-guard.sh install` once after cloning. Its pre-commit and pre-push hooks refuse any commit that would put episodes, `config/channel.json`, `queue.json` or your logo into the engine repository.
+
 ## Map data
 Land and borders: Natural Earth (public domain). Lakes: OpenStreetMap via @geo-maps/earth-lakes-1km (ODbL: the description credits "© OpenStreetMap contributors" automatically), stored as 10° tiles in `public/brand/geo/lakes/` and drawn on regional maps. Canals, rivers and front lines go in a map beat's `lines`. To rebuild the lakes: `npm i --no-save @geo-maps/earth-lakes-1km && node tools/build-lakes-extract.mjs && node tools/build-lakes-tiles.mjs /tmp/lakes-1km.json public/brand/geo/lakes`.
 
