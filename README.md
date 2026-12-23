@@ -88,7 +88,7 @@ Each post is recorded in `out/social.json`, so a second publish never posts twic
 2. **TikTok:** at developers.tiktok.com create an app with **Login Kit** and **Content Posting API** (Upload; Direct Post not needed), scopes `user.info.basic` and `video.upload`. It needs a website with Terms and Privacy pages and a redirect URI on that site (any https page, e.g. `https://yoursite/tiktok-callback`; it may show "not found"). Put `TIKTOK_CLIENT_KEY`, `TIKTOK_CLIENT_SECRET`, `TIKTOK_REDIRECT_URI` in `.env`, submit the app for review, and once approved run `bun run social-auth tiktok`.
 3. `bun run social-auth status` shows what's connected. Anything not connected is skipped with a warning.
 
-The Meta app can stay in Development mode: it only posts to your own accounts.
+Switch the Meta app to **Live** (App settings → Basic: icon, category, contact email, privacy, terms and data-deletion links; then the App Mode switch). In Development mode Facebook accepts the posts, but only people with a role on the app can see them.
 
 ### Thumbnails
 Long videos get `out/thumbnail.jpg` (1280×720) when they render: one of the episode's photos, short text and the channel mark. The script sets it with `"thumbnail": {"text": "≤ 5 words", "kicker": "PLACE · YEAR", "src": "assetKey"}` (the text is fact-checked like other on-screen text; without it the title is used). `upload` sets it on YouTube; `bun run thumbnail -- <slug>` re-renders it and sets it on a video that's already up. YouTube only accepts custom thumbnails from a channel with **intermediate features**: YouTube Studio → Settings → Channel → Feature eligibility → verify your phone number (once). Shorts don't get one (YouTube picks a frame).

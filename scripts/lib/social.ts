@@ -211,6 +211,15 @@ const postFacebookVideo = async (slug: string, video: string) => {
   }
   const ep = readEpisode(slug);
   await call(url, {method: 'POST', what: 'Facebook publish', body: form({upload_phase: 'finish', upload_session_id: s.upload_session_id, title: ep.title, description: reelCaption(slug), access_token: t.token})});
+  // the default cover is the first frame, which is nearly black; a refused cover must not undo the post
+  const cover = path.join(outDir(slug), 'thumbnail.jpg');
+  if (fs.existsSync(cover)) {
+    const body = new FormData();
+    body.append('is_preferred', 'true');
+    body.append('access_token', t.token);
+    body.append('source', new Blob([fs.readFileSync(cover)], {type: 'image/jpeg'}), 'thumbnail.jpg');
+    await call(`${FB}/${v}/${s.video_id}/thumbnails`, {method: 'POST', what: 'Facebook cover', body}).catch((e) => warn(`${(e as Error).message}: posted, but set the cover by hand`));
+  }
   return {id: s.video_id as string, url: `https://www.facebook.com/${t.pageId}/videos/${s.video_id}`};
 };
 
