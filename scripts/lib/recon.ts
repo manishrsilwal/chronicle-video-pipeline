@@ -11,7 +11,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import {spawnSync} from 'node:child_process';
 import {ROOT, epDir, log, readEpisode, readJson, warn} from './core';
-import {beatWindows} from '../../src/timeline';
+import {beatWindows, scenesOf} from '../../src/timeline';
 import type {Format, Timings} from '../../src/types';
 
 const SKILL = path.join(ROOT, '.cache/cinematic-skill/skills/cinematic-film');
@@ -54,7 +54,7 @@ export const cmdRecon = (slug: string, key: string, opts: {stills?: boolean; for
   const ep = readEpisode(slug);
   const asset: any = ep.assets?.[key];
   if (!asset?.recon) throw new Error(`episode.json has no asset "${key}" with a "recon" field`);
-  const beats = ep.beats.flatMap((b, i) => (b.scene.type === 'broll' && b.scene.src === key ? [i] : []));
+  const beats = ep.beats.flatMap((b, i) => (scenesOf(b).some(({scene: s}) => s.type === 'broll' && s.src === key) ? [i] : []));
   if (beats.length !== 1) throw new Error(`reconstruction "${key}" must be played by exactly one broll beat (found ${beats.length})`);
   const dir = epDir(slug);
   const proj = path.join(dir, 'recon', key);

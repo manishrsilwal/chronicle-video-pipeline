@@ -257,6 +257,16 @@ export const openPauses = (ep: Episode, words: Word[], dur: number, sil: [number
   let shift = 0;
   ep.beats.forEach((b, i) => {
     const j = isSilent(b) ? out.findIndex((w) => w.beat > i) : -1;
+    // opening on a clip's own sound: the room goes in front of the first word
+    if (j === 0 && i === 0) {
+      const to = Math.max(out[0].a, sil.find(([a]) => a < 0.1)?.[1] ?? 0), add = pauseOf(b) - to;
+      out[0].a = +to.toFixed(3), out[0].b = +Math.max(out[0].b, to + 0.05).toFixed(3);
+      if (add < 0.05) return;
+      pauses.push({at: 0, add});
+      shift += add;
+      for (const w of out) (w.a = +(w.a + add).toFixed(3)), (w.b = +(w.b + add).toFixed(3));
+      return;
+    }
     if (j < 1) return;
     // trust the recording's silence over word times, which whisper can put on the wrong side of a long pause
     const len = ([a, b]: [number, number]) => b - a, gap = ([a, b]: [number, number]) => Math.min(Math.abs(a - out[j].a), Math.abs(b - out[j].a));

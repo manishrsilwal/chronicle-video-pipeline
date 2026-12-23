@@ -5,9 +5,9 @@ import {brand, C, F, layoutFor} from './theme';
 import {BeatCtx, makeAt, on, seg} from './anim';
 import {Captions, Finish, HandlePill, Header, Stamp, Table} from './components/chrome';
 import {MapScene} from './scenes/MapScene';
-import {Bars, Broll, Count, Dossier, Photo, Quote, Timeline, Title, Versus} from './scenes/cards';
-import type {Beat, BrollScene, EpisodeProps, SfxName, Timings, Word} from './types';
-import {beatWindows} from './timeline';
+import {Bars, Broll, Count, Doc, Dossier, Photo, Quote, Timeline, Title, Versus} from './scenes/cards';
+import type {Beat, BrollScene, EpisodeProps, Scene, SfxName, Timings, Word} from './types';
+import {beatWindows, shotWindows} from './timeline';
 
 const db = (x: number) => 10 ** (x / 20);
 
@@ -26,8 +26,7 @@ const stampPos = (beat: Beat, layout: ReturnType<typeof layoutFor>) => {
   return undefined;
 };
 
-const SceneSwitch: React.FC<{beat: Beat}> = ({beat}) => {
-  const s = beat.scene;
+const SceneSwitch: React.FC<{scene: Scene}> = ({scene: s}) => {
   switch (s.type) {
     case 'map':
       return <MapScene scene={s} />;
@@ -49,6 +48,8 @@ const SceneSwitch: React.FC<{beat: Beat}> = ({beat}) => {
       return <Broll scene={s} aiTag={channel.aiTag} reconTag={(channel as any).reconTag ?? 'RECONSTRUCTION'} />;
     case 'title':
       return <Title scene={s} />;
+    case 'doc':
+      return <Doc scene={s} />;
     default:
       return null;
   }
@@ -61,7 +62,8 @@ const isChapter = (b: Beat) => b.scene.type === 'title' && !b.say.trim();
 export const sfxEvents = (props: EpisodeProps) => {
   const {episode, timings} = props;
   const wins = beatWindows(timings);
-  const out: {t: number; type: SfxName}[] = [{t: 0.02, type: 'switch'}];
+  // a video that opens on a clip's own sound gets nothing over it
+  const out: {t: number; type: SfxName}[] = (episode.beats[0].scene as BrollScene).hold ? [] : [{t: 0.02, type: 'switch'}];
   episode.beats.forEach((b, i) => {
     const w0 = wins[i].start;
     const words = timings.words.filter((w) => w.beat === i).map((w) => ({...w, a: w.a - w0, b: w.b - w0}));
@@ -73,7 +75,7 @@ export const sfxEvents = (props: EpisodeProps) => {
       b.scene.points.forEach((p, j) => out.push({t: w0 + at(p.at, 0.5 + (j * Math.max(dur - 1.5, 1)) / n * 0.6), type: 'tick'}));
       (b.scene.route ?? []).forEach((r, j) => out.push({t: w0 + at(r.at, 0.8 + j * 0.8), type: 'scratch'}));
     }
-    if (b.scene.type === 'count') for (let k = 0; k < 8; k++) out.push({t: w0 + 0.15 + 1.3 * (k / 8) ** 1.4, type: 'tick'});
+    if (b.scene.type === 'count' && !b.scene.plain) for (let k = 0; k < 8; k++) out.push({t: w0 + 0.15 + 1.3 * (k / 8) ** 1.4, type: 'tick'});
     if (b.scene.type === 'bars') {
       const items = b.scene.items;
       items.forEach((it, j) => out.push({t: w0 + at(it.at, 0.3 + (j * Math.max(dur - 1.2, 1)) / items.length * 0.7), type: 'tick'}));
@@ -145,6 +147,12 @@ export const EpisodeComp: React.FC<EpisodeProps> = (props) => {
   const alone = wins.filter((_, i) => (episode.beats[i].scene as BrollScene).hold);
   // no effect marks a cut or a chapter: on a chapter card the music swells and settles before the next line
   const chapters = wins.filter((_, i) => isChapter(episode.beats[i]));
+  // a plain number (deaths) is read over quieter music
+  const hush = episode.beats.flatMap((b, i) => {
+    const w = wins[i];
+    const at = makeAt(timings.words.filter((x) => x.beat === i).map((x) => ({...x, a: x.a - w.start, b: x.b - w.start})));
+    return shotWindows(b, at, w.end - w.start).filter((s) => s.scene.type === 'count' && s.scene.plain).map((s) => ({start: w.start + s.start, end: w.start + s.end}));
+  });
   const musicVol = (f: number) => {
     const tt = f / fps;
     const end = durationInFrames / fps;
@@ -153,7 +161,8 @@ export const EpisodeComp: React.FC<EpisodeProps> = (props) => {
     const fadeIn = seg(tt, 0, 0.6);
     const quiet = Math.max(0, ...alone.map((w) => seg(tt, w.start - 0.5, w.start) * (1 - seg(tt, w.end - 0.3, w.end + 0.6))));
     const swell = Math.max(0, ...chapters.map((w) => seg(tt, w.start - 0.2, w.start + 1) * (1 - seg(tt, w.end - 0.9, w.end + 0.1))));
-    return db(channel.music.levelDb + channel.music.chapterLiftDb * swell + channel.music.duckDb * (speaking[f] ?? 0) + channel.music.endLiftDb * lift) * fade * fadeIn * (1 - quiet);
+    const low = Math.max(0, ...hush.map((w) => seg(tt, w.start - 0.3, w.start + 0.5) * (1 - seg(tt, w.end, w.end + 1))));
+    return db(channel.music.levelDb - 8 * low + channel.music.chapterLiftDb * swell + channel.music.duckDb * (speaking[f] ?? 0) + channel.music.endLiftDb * lift) * fade * fadeIn * (1 - quiet);
   };
 
   return (
@@ -168,7 +177,21 @@ export const EpisodeComp: React.FC<EpisodeProps> = (props) => {
         return (
           <Sequence key={beat.id + i} from={from} durationInFrames={len} name={`${i + 1} ${beat.id} (${beat.scene.type})`}>
             <BeatCtx.Provider value={{index: i, t: bt, dur: w.end - w.start, words, at: makeAt(words), layout, episode}}>
-              <SceneSwitch beat={beat} />
+              {!beat.shots?.length ? (
+                <SceneSwitch scene={beat.scene} />
+              ) : (
+                shotWindows(beat, makeAt(words), w.end - w.start).map((s, j) => {
+                  const a = Math.round(s.start * fps), z = Math.round(s.end * fps), o = a / fps;
+                  const own = words.map((x) => ({...x, a: x.a - o, b: x.b - o}));
+                  return z <= a ? null : (
+                    <Sequence key={j} from={a} durationInFrames={z - a} name={`shot ${j + 1} (${s.scene.type})`}>
+                      <BeatCtx.Provider value={{index: i, t: bt - o, dur: (z - a) / fps, words: own, at: makeAt(own), layout, episode, offset: o}}>
+                        <SceneSwitch scene={s.scene} />
+                      </BeatCtx.Provider>
+                    </Sequence>
+                  );
+                })
+              )}
               {beat.header && <Header layout={layout} lines={beat.header} t={bt} dur={w.end - w.start} />}
               {beat.stamp && <Stamp layout={layout} t={bt} t0={makeAt(words)(beat.stamp.at, (w.end - w.start) * 0.55)} top={beat.stamp.top} main={beat.stamp.main} pos={stampPos(beat, layout)} />}
             </BeatCtx.Provider>

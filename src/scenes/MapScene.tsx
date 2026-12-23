@@ -85,7 +85,8 @@ const Nib: React.FC<{x: number; y: number; ang: number; s?: number}> = ({x, y, a
 );
 
 export const MapScene: React.FC<{scene: MapSceneT}> = ({scene}) => {
-  const {t, dur, at, layout} = useBeat();
+  const {t, dur, at, layout, episode} = useBeat();
+  const red = episode.look === 'mono' ? C.amber : C.red; // one accent colour in the muted look
   const geo = useGeo();
   const {W, H, content} = layout;
   const focus = {x: content.x + content.w / 2, y: content.y + content.h / 2};
@@ -196,7 +197,7 @@ export const MapScene: React.FC<{scene: MapSceneT}> = ({scene}) => {
               <polyline points={pts} fill="none" stroke={WATER} strokeWidth={6} strokeLinejoin="round" strokeLinecap="round" />
             </g>
           ) : (
-            <polyline key={'ln' + i} opacity={q} points={pts} fill="none" stroke={kind === 'front' ? C.red : C.amber} strokeWidth={4} strokeDasharray={kind === 'front' ? '14 10' : '2 10'} strokeLinecap="round" />
+            <polyline key={'ln' + i} opacity={q} points={pts} fill="none" stroke={kind === 'front' ? red : C.amber} strokeWidth={4} strokeDasharray={kind === 'front' ? '14 10' : '2 10'} strokeLinecap="round" />
           );
         })}
         {(scene.route ?? []).map((r, i) => {
@@ -233,7 +234,7 @@ export const MapScene: React.FC<{scene: MapSceneT}> = ({scene}) => {
           const q = on(t, pinT(i), 0.35);
           if (q <= 0) return null;
           const [x, y] = toScreen(p.X, p.Y);
-          const col = p.kind === 'target' ? C.red : p.kind === 'quiet' ? C.grey : C.amber;
+          const col = p.kind === 'target' ? red : p.kind === 'quiet' ? C.grey : C.amber;
           return (
             <g key={p.name}>
               <circle cx={x} cy={y} r={64} fill="url(#pinGlow)" opacity={q} />

@@ -4,6 +4,8 @@ import fs from 'node:fs';
 import path from 'node:path';
 import {spawnSync} from 'node:child_process';
 import {assetFiles} from './lib/recon';
+import {govPage} from './lib/page';
+import {scenesOf} from '../src/timeline';
 import {ROOT, channel, epDir, readPrompt, log, outDir, readEpisode, readJson, warn, writeJson} from './lib/core';
 import {claudeSpent, claudeSpentBy} from './lib/claude-run';
 import type {Episode} from '../src/types';
@@ -32,20 +34,37 @@ export const notify = (msg: string) => {
 
 const FALLBACK = (b: Episode['beats'][number]) => ({type: 'title' as const, kicker: b.header?.[0]?.replace(/:$/, ''), title: (b.header?.[1] ?? b.header?.[0] ?? b.id).slice(0, 20)});
 
+/** a picture that can't be shown is replaced (a page by its quote as text, anything else by a title); a shot just goes */
+const dropMissing = (ep: Episode, ok: (s: any) => boolean) => {
+  let changed = false;
+  for (const b of ep.beats) {
+    const bad = (s: any) => (s.type === 'broll' || 'src' in s) && !ok(s);
+    if (b.shots?.some((x) => bad(x.scene))) (b.shots = b.shots.filter((x) => !bad(x.scene))), (changed = true);
+    if (!bad(b.scene)) continue;
+    const s: any = b.scene, quote = s.type === 'doc' && ep.assets?.[s.src]?.page?.quote;
+    b.scene = quote && s.label ? {type: 'quote', text: quote, who: s.label, at: quote.split(/\s+/)[0]} : FALLBACK(b);
+    changed = true;
+  }
+  return changed;
+};
+
 /** only real, licence-clean images from the candidate list; no AI footage; keep the JSON renderable */
 const sanitize = (ans: GeminiAnswer, allowed: Set<string>) => {
   const ep = ans.episode;
   ep.assets ??= {};
   for (const [k, a] of Object.entries(ep.assets)) {
+    // a government page is captured by the images step, which fails unless the quote is really on it
+    if (a.page && govPage(a.page.url) && a.page.quote && !a.ai) {
+      ep.assets[k] = {page: {url: a.page.url, quote: a.page.quote}};
+      continue;
+    }
     const title = a.commons && (a.commons.startsWith('File:') ? a.commons : 'File:' + a.commons);
     if (a.ai || !title || !allowed.has(title)) delete ep.assets[k];
     else Object.assign(a, {commons: title, file: a.file && /^img\//.test(a.file) ? a.file : `img/${k}.jpg`});
   }
-  for (const b of ep.beats) {
-    const s: any = b.scene;
-    if ((s.type === 'broll' || 'src' in s) && !ep.assets[s.src]) b.scene = FALLBACK(b);
-  }
+  dropMissing(ep, (s) => !!ep.assets![s.src]);
   delete (ep as any).voice;
+  if (ep.formats?.includes('wide')) ep.look = 'mono';
   ep.beats.forEach((b: any) => (delete b.act, delete b.style));
   return ans;
 };
@@ -98,8 +117,8 @@ const cutPass = async (ans: GeminiAnswer, verdicts: Verdict[], allowed: Set<stri
 export const modernNotes = (ep: Episode, cands: {title: string; description: string; date: string}[]) => {
   const year = Number((ep.title.match(/\b(1\d{3}|20\d{2})\b/) ?? ep.hook?.match(/\b(1\d{3}|20\d{2})\b/))?.[1]);
   const added: string[] = [], replaced: string[] = [];
-  for (const b of ep.beats) {
-    const s: any = b.scene;
+  for (const b of ep.beats) for (const {key, scene} of scenesOf(b)) {
+    const s: any = scene;
     const c = s.type === 'photo' && cands.find((x) => x.title === ep.assets?.[s.src]?.commons);
     if (!c) continue;
     const made = Number(c.date.match(/\b(1\d{3}|20\d{2})\b/)?.[1]);
@@ -109,8 +128,11 @@ export const modernNotes = (ep: Episode, cands: {title: string; description: str
       const note = made ? `Modern ${map ? 'map' : 'image'}, ${made}` : `Modern reconstruction`;
       // a caption keyed to a marker ("1: tank", "(4) Firehouse") is still needed: keep it and add the note
       if (/^\s*(\(?[0-9A-Z]{1,2}\)|[0-9A-Z]{1,2}\s*[:=.–-])|\bmarker\b/.test(s.label)) s.label = `${note} · ${s.label}`;
-      else (s.label = note), replaced.push(b.id);
-      added.push(`beat "${b.id}": caption "${s.label}"`);
+      else (s.label = note), replaced.push(key);
+      added.push(`beat "${key}": caption "${s.label}"`);
+    } else if (scene !== b.scene) {
+      s.label = made ? `Modern ${map ? 'map' : 'image'}, ${made}` : 'Modern reconstruction';
+      added.push(`beat "${key}": caption "${s.label}"`);
     } else {
       const main = map ? 'MODERN MAP' : 'MODERN IMAGE';
       if (b.stamp) warn(`beat "${b.id}": stamp "${b.stamp.main}" replaced by ${main}`);
@@ -133,9 +155,8 @@ const passes = (all: Verdict[]) => {
 const gate = (ans: GeminiAnswer, verdicts: Verdict[], after: string, cuts: string[] = []) => {
   const labelsDeleted: string[] = [];
   for (const v of verdicts.filter((v) => v.photo && v.verdict !== 'confirmed')) {
-    const b = ans.episode.beats.find((x) => x.id === v.photo);
-    const sc: any = b?.scene;
-    if (sc?.type === 'photo' && sc.label) labelsDeleted.push(`beat "${b!.id}": "${sc.label}" (${v.verdict})`), delete sc.label;
+    const sc: any = ans.episode.beats.flatMap(scenesOf).find((x) => x.key === v.photo)?.scene;
+    if (sc?.type === 'photo' && sc.label) labelsDeleted.push(`beat "${v.photo}": "${sc.label}" (${v.verdict})`), delete sc.label;
   }
   if (labelsDeleted.length) warn(`deleted ${labelsDeleted.length} unconfirmed photo label(s): ${labelsDeleted.join(' · ')}`);
   verdicts = verdicts.filter((v) => !(v.photo && v.verdict !== 'confirmed'));
@@ -269,13 +290,7 @@ ${(await import('./lib/sources')).packText(gr.loadPack(slug))}`
   // 5. media and picture
   await steps.images(slug);
   const ep = readEpisode(slug);
-  let changed = false;
-  for (const b of ep.beats) {
-    const s: any = b.scene;
-    const a = s.src && ep.assets?.[s.src];
-    if (s.src && (!a || assetFiles(s.src, a, ep.formats).some((f) => !fs.existsSync(P(slug, f))))) (b.scene = FALLBACK(b)), (changed = true);
-  }
-  if (changed) writeJson(P(slug, 'episode.json'), ep);
+  if (dropMissing(ep, (s) => !!ep.assets?.[s.src] && assetFiles(s.src, ep.assets[s.src], ep.formats).every((f) => fs.existsSync(P(slug, f))))) writeJson(P(slug, 'episode.json'), ep);
   await steps.voice(slug);
   await steps.align(slug);
   if (steps.check(slug)) throw new Error(`episode ${slug} failed the check (see above)`);

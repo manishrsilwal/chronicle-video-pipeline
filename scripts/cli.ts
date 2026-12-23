@@ -45,7 +45,10 @@ import {
 } from './lib/core';
 import {EpisodeSchema} from './lib/schema';
 import {assetFiles, cmdRecon} from './lib/recon';
-import {beatWindows} from '../src/timeline';
+import {capturePage, govPage} from './lib/page';
+import {HOLD, slowSpots} from './lib/pace';
+import {beatWindows, scenesOf, shotWindows} from '../src/timeline';
+import {makeAt, runAt} from '../src/anim';
 import type {Credit, Episode, EpisodeProps, Format, Timings} from '../src/types';
 
 loadEnv();
@@ -262,6 +265,7 @@ const writeShorts = async (longSlug: string, shorts: import('./lib/gemini').Gemi
     }
     ans.episode.longForm = {...(ans.episode.longForm ?? {}), slug: longSlug, title: ans.episode.longForm?.title ?? long.title, url: long.longForm?.url ?? ans.episode.longForm?.url};
     ans.episode.formats = ['short'];
+    if (long.look) ans.episode.look = long.look;
     await writeAnswer(slug, ans, true);
     // shared media: copy the long video's files the Short uses, with their credits
     const ep = readEpisode(slug);
@@ -327,6 +331,21 @@ const cmdImages = async () => {
   for (const [key, a] of Object.entries(ep.assets ?? {})) {
     if (a.recon) continue; // drawn by npm run recon, not downloaded
     const exists = a.file && fs.existsSync(P(slug, a.file));
+    if (a.page) {
+      if (exists && a.page.boxes && !flags.has('--force')) continue;
+      try {
+        // our own rule: only pages we may show. Government works are free; any other page needs its licence written in the asset
+        if (!govPage(a.page.url) && !(a.license && usable(a.license))) throw new Error(`${a.page.url} is not a U.S. government page: set the asset's "license" to a free licence, or show the line as a quote scene`);
+        const file = `img/${key}.png`;
+        a.page = await capturePage(a.page.url, a.page.quote, P(slug, file), a.page.saved && P(slug, a.page.saved));
+        Object.assign(a, {file, credit: a.credit ?? new URL(a.page.url).hostname.replace(/^www\./, ''), license: a.license ?? 'Public domain (U.S. government work)', url: a.page.url});
+        changed = true;
+      } catch (e) {
+        missing++;
+        warn(`page "${key}": ${(e as Error).message}`);
+      }
+      continue;
+    }
     if (a.commons && (!exists || flags.has('--force'))) {
       try {
         const {dest, info} = await downloadCommons(a.commons, P(slug, 'img/' + key));
@@ -445,11 +464,12 @@ const cmdCheck = (slugArg?: string) => {
     if (ttsMismatch(b)) err(`beat ${i + 1} (${b.id}): tts must be say word for word plus <tags>; it is not`);
     if (b.tts && /\[[^\]]*\]/.test(b.tts)) err(`beat ${i + 1} (${b.id}): tts uses [square] tags; this voice model wants <angle> tags ([…] marks speakers)`);
     const words = splitWords(b.say);
-    if (isSilent(b) && (i === 0 || i === ep.beats.length - 1)) err(`beat ${i + 1} (${b.id}): the first and last beats need narration`);
+    if (isSilent(b) && ((i === 0 && !(b.scene.type === 'broll' && b.scene.hold)) || i === ep.beats.length - 1)) err(`beat ${i + 1} (${b.id}): the last beat needs narration, and so does the first unless it is a clip with its own sound ("hold")`);
     if (i > 0 && isSilent(b) && isSilent(ep.beats[i - 1])) err(`beat ${i + 1} (${b.id}): two silent beats in a row; put a line of narration between them`);
     if (b.scene.type === 'title' && /^chapter\b/i.test(b.say)) warn(`beat ${i + 1} (${b.id}): the chapter card is read aloud; set "say": "" so it is a silent break`);
     const has = (q: string | number | undefined) => q === undefined || typeof q === 'number' || words.some((w) => nrm(w).startsWith(nrm(q.split('#')[0])));
-    const refs: (string | number | undefined)[] = [b.stamp?.at, ...(b.sfx ?? []).map((s) => s.at)];
+    const refs: (string | number | undefined)[] = [b.stamp?.at, ...(b.sfx ?? []).map((s) => s.at), ...(b.shots ?? []).map((x) => x.at)];
+    if (b.shots && isSilent(b)) err(`beat ${i + 1} (${b.id}): shots land on spoken words; a silent beat has none`);
     const s = b.scene;
     if (s.type === 'map') refs.push(...s.points.map((p) => p.at), ...(s.route ?? []).map((r) => r.at));
     if (s.type === 'quote') refs.push(s.at);
@@ -466,6 +486,26 @@ const cmdCheck = (slugArg?: string) => {
     if (b.stamp && b.stamp.main.length > 20) warn(`beat ${i + 1}: stamp "${b.stamp.main}" is long`);
     if (s.type === 'map') (s.route ?? []).forEach((r) => [r.from, r.to, ...(r.via ?? [])].forEach((nm) => !s.points.some((p) => p.name === nm) && err(`beat ${i + 1}: route point "${nm}" is not in points`)));
     if (s.type === 'map' && Math.max(...s.points.map((p) => p.lon)) - Math.min(...s.points.map((p) => p.lon)) > 180) err(`beat ${i + 1}: map crosses the 180° line; split it into two beats`);
+    let lastCut = -1;
+    for (const x of b.shots ?? []) {
+      const [w, k] = typeof x.at === 'string' ? x.at.split('#') : [];
+      const pos = w === undefined ? lastCut : words.flatMap((q, j) => (nrm(q).startsWith(nrm(w)) ? [j] : []))[(Number(k) || 1) - 1] ?? lastCut;
+      if (pos < lastCut) err(`beat ${i + 1} (${b.id}): shot at "${x.at}" is spoken before the shot above it; list shots in the order they are heard`);
+      lastCut = pos;
+    }
+    for (const {key: pic, scene: s} of scenesOf(b)) {
+    if ('big' in s && s.big) {
+      if (!has(s.big.at)) err(`beat ${i + 1} (${pic}): cue word "${s.big.at}" is not spoken in this beat`);
+      if (s.big.text.split(/\s+/).length > 5) warn(`beat ${i + 1} (${pic}): focus text "${s.big.text}" is long; keep it to 5 words`);
+    }
+    if (s.type === 'doc') {
+      const page = ep.assets?.[s.src]?.page;
+      if (!page) err(`beat ${i + 1} (${pic}): a doc scene shows an asset with "page" (url + quote)`);
+      else {
+        if (runAt(words.map((w) => ({w})), page.quote) < 0) err(`beat ${i + 1} (${pic}): the narrator must read the highlighted line word for word in this beat: "${page.quote}"`);
+        if (!page.boxes) err(`beat ${i + 1} (${pic}): page "${s.src}" is not captured yet — run npm run images`);
+      }
+    }
     const src = 'src' in s ? s.src : undefined;
     if (src) {
       const a = ep.assets?.[src];
@@ -479,6 +519,7 @@ const cmdCheck = (slugArg?: string) => {
       }
       if (a?.recon && s.type !== 'broll') err(`beat ${i + 1}: reconstruction "${src}" can only be played by a broll scene`);
       if (s.type === 'broll' && (s.ai ?? a?.ai)) warn(`beat ${i + 1}: AI footage — tick "altered or synthetic content" when uploading`);
+    }
     }
   });
   Object.entries(ep.assets ?? {}).forEach(([k, a]) => !a.ai && !a.recon && !a.license && warn(`asset "${k}" has no license recorded`));
@@ -503,6 +544,8 @@ const cmdCheck = (slugArg?: string) => {
       if (t.words.length !== scriptWords(ep).length) err('timings.json is out of date with episode.json (re-voice if the narration changed, then npm run align)');
       else warn('episode.json is newer than timings.json; fine if only visuals changed');
     }
+    if (fm.includes('wide') && t.beats.length === ep.beats.length)
+      for (const s of slowSpots(ep, t)) warn(`opening: ${(s.to - s.from).toFixed(1)} s with nothing new to look at from ${s.from.toFixed(1)} s (beat "${s.beat}"); in the first minute aim for 6, at most ${HOLD}: add a shot, focus text or a cue`);
   }
   bad ? warn(`${bad} problem(s)`) : log('check passed');
   return bad;
@@ -624,7 +667,7 @@ const description = async (slug: string) => {
   const tp = P(slug, 'timings.json');
   const t = fs.existsSync(tp) ? readJson<Timings>(tp) : null;
   const credits = Object.values(ep.assets ?? {}).filter((a) => !a.ai && (a.credit || a.license));
-  const ai = Object.values(ep.assets ?? {}).some((a) => a.ai) || ep.beats.some((b) => b.scene.type === 'broll' && b.scene.ai);
+  const ai = Object.values(ep.assets ?? {}).some((a) => a.ai) || ep.beats.flatMap(scenesOf).some(({scene: s}) => s.type === 'broll' && s.ai);
   const lf = ep.longForm;
   const isWide = (ep.formats ?? ['short', 'wide']).includes('wide');
   const text = (pdLinks: boolean) => [
@@ -680,7 +723,12 @@ const cmdStills = async () => {
     // a shorter script leaves old frames behind, and the storyboard would tile them in
     for (const f of fs.readdirSync(dir).filter((f) => f.startsWith(format + '-'))) fs.rmSync(path.join(dir, f));
     const wins = beatWindows(inputProps.timings);
-    const times = [...wins.map((w) => w.start + (w.end - w.start) * 0.72), inputProps.timings.dur + 2.8];
+    // one frame per picture: a beat's shots each get their own
+    const shots = inputProps.episode.beats.flatMap((b, i) => {
+      const w = wins[i], words = inputProps.timings.words.filter((x) => x.beat === i).map((x) => ({...x, a: x.a - w.start, b: x.b - w.start}));
+      return shotWindows(b, makeAt(words), w.end - w.start).filter((s) => s.end > s.start).map((s) => w.start + s.start + (s.end - s.start) * 0.72);
+    });
+    const times = [...shots, inputProps.timings.dur + 2.8];
     for (const [i, t] of times.entries()) {
       const frame = Math.min(composition.durationInFrames - 1, Math.round(t * channel.fps));
       await renderStill({composition, serveUrl, inputProps, frame, output: path.join(dir, `${format}-${String(i + 1).padStart(2, '0')}.jpg`), imageFormat: 'jpeg', jpegQuality: 85, scale: 0.5, browserExecutable});

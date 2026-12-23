@@ -6,6 +6,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import {channel, epDir, log, warn, wordsByTone} from './core';
 import {interact, jsonFrom, type Citation, type GeminiAnswer} from './gemini';
+import {scenesOf} from '../../src/timeline';
 import type {Episode} from '../../src/types';
 import {gatherSources, packText, quoteFound, type Source} from './sources';
 
@@ -25,7 +26,7 @@ export const loadPack = (slug: string) => {
 type ImageRecord = {title: string; description: string; date: string; page?: string};
 let images: ImageRecord[] = [];
 export const useImages = (c: ImageRecord[]) => void (images = c);
-/** a claim to check; img marks a photo label (beat id, asset key, Commons title) */
+/** a claim to check; img marks a photo label (which picture: scenesOf key, asset key, Commons title) */
 export type Claim = {claim: string; source: string; img?: {beat: string; key: string; title: string}};
 const imgSource = (img: NonNullable<Claim['img']>): Source | undefined => {
   const c = images.find((x) => x.title === img.title);
@@ -88,7 +89,7 @@ export const cutOnly = async (ans: GeminiAnswer, verdicts: Verdict[], rules: str
 ---
 
 This episode still fails fact-checking on the claims below, after every rewrite. You may now ONLY DELETE WORDS:
-- remove each failed claim wherever it appears: the narration ("say"), headers, stamps, and any on-screen text in a scene (labels, titles, kickers, lines, foot notes, timeline and bar labels, attributions) by deleting words, or a whole line, header line, stamp or label;
+- remove each failed claim wherever it appears: the narration ("say"), headers, stamps, and any on-screen text in a scene (labels, titles, kickers, lines, foot notes, timeline and bar labels, attributions, "big" focus text), including the scenes in a beat's "shots", by deleting words, or a whole line, header line, stamp or label;
 - a quote's "text" is someone's exact words: never cut inside it;
 - never add, replace, reword or reorder a word (a comma or capital letter may change where a cut needs it); what is left must still read as whole, correct sentences;
 - change nothing else in the JSON: same beats in the same order, same scene types, images, numbers and "at" cue words (keep each cue word in its beat's narration);
@@ -182,10 +183,13 @@ export const cutsOf = (orig: Episode, cut: Episode): string[] | string => {
       ['stamp', o.stamp && `${o.stamp.top} ${o.stamp.main}`, c.stamp && `${c.stamp.top} ${c.stamp.main}`],
     ];
     // everything except those texts and the scene must be identical (a stamp may go entirely); the scene is compared by sceneCuts
-    const strip = (b: any, keepStamp: boolean) => ({...b, say: undefined, tts: undefined, header: undefined, stamp: keepStamp && b.stamp ? {...b.stamp, top: undefined, main: undefined} : undefined, scene: undefined});
+    const strip = (b: any, keepStamp: boolean) => ({...b, say: undefined, tts: undefined, header: undefined, shots: b.shots?.map((s: any) => ({...s, scene: undefined})), stamp: keepStamp && b.stamp ? {...b.stamp, top: undefined, main: undefined} : undefined, scene: undefined});
     if (!same(strip(o, !!c.stamp), strip(c, true))) return `beat "${o.id}": something other than the on-screen text changed`;
-    const bad = sceneCuts(o.scene, c.scene, `beat "${o.id}" scene`, out, o.scene?.type === 'quote');
-    if (bad) return bad;
+    const cs = scenesOf(c);
+    for (const [j, {key, scene}] of scenesOf(o).entries()) {
+      const bad = sceneCuts(scene, cs[j].scene, `beat "${key}" scene`, out, scene?.type === 'quote');
+      if (bad) return bad;
+    }
     if (c.header && o.header && !c.header.every((l: string) => o.header.some((ol: string) => isSubsequence(words(l), words(ol))))) return `beat "${o.id}": a header line is not a cut of an original line`;
     for (const [field, before, after] of texts) {
       if ((before ?? '') === (after ?? '')) continue;
@@ -316,13 +320,11 @@ export const extractClaims = async (ans: GeminiAnswer): Promise<Claim[]> => {
   const ep = ans.episode;
   // sources mode: photo labels are checked as their own claims, against the image's Commons record
   const isLabel = (s: any) => mode() === 'sources' && s.type === 'photo' && s.label && ep.assets?.[s.src]?.commons;
-  const labels: Claim[] = ep.beats.flatMap((b) => {
-    const s: any = b.scene;
-    return isLabel(s) ? [{claim: `On-screen label on the photo ${ep.assets![s.src].commons}: "${s.label}"`, source: `IMG-${s.src}`, img: {beat: b.id, key: s.src, title: ep.assets![s.src].commons!}}] : [];
-  });
+  const shown = ep.beats.flatMap(scenesOf) as {key: string; scene: any}[];
+  const labels: Claim[] = shown.flatMap(({key, scene: s}) => (isLabel(s) ? [{claim: `On-screen label on the photo ${ep.assets![s.src].commons}: "${s.label}"`, source: `IMG-${s.src}`, img: {beat: key, key: s.src, title: ep.assets![s.src].commons!}}] : []));
   const onScreen = ep.beats.map((b, i) => {
-    const s: any = b.scene;
-    const bits = [b.say, ...(b.header ?? []), b.stamp ? `${b.stamp.top} ${b.stamp.main}` : '', isLabel(s) ? '' : s.label, s.sub, s.title, s.kicker, s.text, s.who, s.when, s.name, s.years, ...(s.facts ?? []), ...(s.items ?? []).map((x: any) => [x.label, x.note, x.year].filter(Boolean).join(' ')), s.left?.lines?.join(' '), s.right?.lines?.join(' '), ...(s.points ?? []).map((p: any) => `${p.name} (${p.lat}, ${p.lon})`)];
+    const text = (s: any) => [isLabel(s) ? '' : s.label, s.sub, s.title, s.kicker, s.text, s.who, s.when, s.name, s.years, ...(s.facts ?? []), ...(s.items ?? []).map((x: any) => [x.label, x.note, x.year].filter(Boolean).join(' ')), s.left?.lines?.join(' '), s.right?.lines?.join(' '), ...(s.points ?? []).map((p: any) => `${p.name} (${p.lat}, ${p.lon})`), s.big?.small, s.big?.text, s.type === 'count' ? `${s.prefix ?? ''}${s.value}${s.suffix ?? ''} ${s.label}` : '', s.type === 'doc' && ep.assets?.[s.src]?.page ? `page shown, with this line highlighted: "${ep.assets[s.src].page!.quote}"` : ''];
+    const bits = [b.say, ...(b.header ?? []), b.stamp ? `${b.stamp.top} ${b.stamp.main}` : '', ...scenesOf(b).flatMap(({scene}) => text(scene))];
     return `Beat ${i + 1}: ${bits.filter(Boolean).join(' | ')}`;
   });
   for (const [k, a] of Object.entries(ep.assets ?? {})) if (a.recon?.labels.length) onScreen.push(`Reconstruction "${k}" (a drawn animation of the moment) shows: ${a.recon.labels.map((l) => `"${l}"`).join(', ')}`);
@@ -331,7 +333,7 @@ export const extractClaims = async (ans: GeminiAnswer): Promise<Claim[]> => {
     `List every checkable factual claim in this video script: each date, number, name, place, quote, ranking, cause-and-effect statement and coordinate, including on-screen text. Split compound sentences into atomic claims. Skip opinions and pure transitions.
 
 ${labels.length ? `These photo labels are checked separately against their image's record: do not list them, even if the writer's sources below list them. List a claim about the same thing only if the script's narration or other on-screen text states it:
-${labels.map((l) => `- "${(ep.beats.find((b) => b.id === l.img!.beat)!.scene as any).label}"`).join('\n')}
+${labels.map((l) => `- "${shown.find((x) => x.key === l.img!.beat)!.scene.label}"`).join('\n')}
 
 ` : ''}Writer's sources for reference:
 ${ans.facts.map((f) => `- ${f.claim} — ${f.source}`).join('\n')}

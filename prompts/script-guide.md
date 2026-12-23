@@ -7,12 +7,24 @@ You are writing `episode.json` for the history channel named in `config/channel.
 ## The formula
 
 1. **One moment, not a topic.** Not "the story of Everest" but "11:30 a.m., 29 May 1953: fifteen minutes on top." Anchor the hook to an exact date and, when known, the hour. The channel's signature is the hour.
-2. **Hook in the first sentence.** Date and time, a named person or a concrete number, then the twist. No "Did you know", no "In this video", no "little did they know".
+2. **Hook in the first sentence.** (Long videos: see the next section.) Date and time, a named person or a concrete number, then the twist. No "Did you know", no "In this video", no "little did they know".
 3. **One question runs through the video** (why did it fail? how did the news get out? who was first?). Every beat moves it forward. Answer it before the end.
 4. **Named people and exact numbers.** Prefer "Tenzing Norgay, 250 metres short" over "a climber came close".
 5. **Causal chain:** this happened, so this, which meant this. Geography and money often explain "why".
 6. **End on the most surprising sourced fact.** The last line must not repeat an earlier beat; end on the most surprising sourced fact.
 7. **Honesty:** no invented quotes or dialogue. If something is disputed, say so ("historians disagree"). Every number, date, name and quote must be in FACTS.md with a source.
+
+## Long videos: the opening, the look, the ending
+
+Set `"look": "mono"`: pictures go near-greyscale and the one accent colour (amber) marks only the thing to look at. Rules for the writing:
+
+1. **Open on the strangest or most dangerous fact, not on the date.** "The Navy was using a tanker as a minesweeper" comes first; the date can be focus text on the picture. Tell the whole story in small in the first 45 to 90 seconds, then go back to the start.
+2. **Something new to look at at least every 6 seconds in the first minute.** Put several pictures inside one beat with `shots`. A map that only moves is still one picture. The check names every stretch over 7 seconds.
+3. **One named person, early, who comes back.** Someone the sources name and describe: a captain, a sailor, a clerk, a victim. No sourced person? Say so in `notes`; never invent one.
+4. **Never talk about a picture we can't show.** If the narration says "the photo of that moment", that photo must be on screen. Otherwise cut the line, or show the page that describes it.
+5. **A chapter ends on a question or a turn**, and a big number gets a sourced comparison.
+6. **The last beat returns to the opening picture**, which now means something else.
+7. **Deaths are a plain number** (`count` with `"plain": true`): white, no counting up, quieter music.
 
 ## Length
 
@@ -45,6 +57,7 @@ Add voice tags so the read sounds like a person telling the story, not a list be
   "title": "YouTube title, ≤ 70 chars, the moment + the twist",
   "hook": "One-sentence description opener",
   "tags": ["history", "..."],
+  "look": "mono",                       // long videos
   "thumbnail": { "text": "≤ 5 words", "kicker": "PLACE · YEAR", "src": "assetKey" },  // long-form only; fact-checked like other on-screen text
   "beats": [ { "id": "hook", "say": "…", "tts": "… <short pause> …", "header": ["MAY 29, 1953:", "11:30 A.M."], "scene": { … }, "stamp": { … } } ],
   "sources": ["Author (year). Title. Publisher.", "Archive / museum page …"],
@@ -73,6 +86,17 @@ Add voice tags so the read sounds like a person telling the story, not a list be
 | `broll` (reconstruction) | a moment with no footage or photo: a drawn map or diagram, labelled RECONSTRUCTION | `src` = an asset with `recon: {labels: [...]}`, one beat per asset; every on-screen word must be one of its labels |
 | `broll` with `hold` | real footage heard with **its own sound** (a radio call, guns, engines): narrator and music stop for `hold` seconds (2–20, best 6–12) | `"say": ""`, `src`, `hold`, `label` (what it is, when), `heard: [{"from": 0.1, "to": 2.9, "text": "…"}]` (every word spoken in the clip, in seconds; shown on screen and added to the YouTube captions). Two or three per long video at most. Listen to the clip first: no music, no other narrator over it, sound at normal speed and kept in the file. Name the speaker only if a source does; the words heard get a FACTS row |
 | `title` | silent chapter card (`"say": ""`) / final line | `kicker?, title` |
+| `doc` | a real page as evidence: the camera sits on the line, a highlighter follows the voice | `src` = an asset with `page: {url, quote}`, `label?` (whose page it is). `say` in that beat reads `quote` word for word, starting within about 2 seconds, so keep the words before it short |
+
+**More pictures inside a beat.** `"shots": [{"at": "mines", "scene": {…}}, …]` cuts to a new picture just before that word while the narrator goes on. A shot is a `photo`, `broll`, `doc` or `count`; list them in the order they are heard. Naming the beat's own reconstruction again returns to it where the voice is, not at its start. Shots are fact-checked like any scene.
+
+**Focus text.** `photo` and `broll` take `"big": {"text": "24 JULY 1987", "small": "PERSIAN GULF", "at?": "word", "accent?": true, "up?": true}`: one to five large words over the darkened picture. Use it only when the viewer must hold on to one thing (a date, a place, a term, the number that matters), about once every 20 seconds at most. `accent` colours it, only when those words are the thing to look at. `up` moves it clear of something lower in the frame.
+
+Also: `"ring": [x, y, rx, ry]` on a `photo` circles the thing to look at (fractions of the 16:9 frame; wide video only). `"color": true` keeps a photo's own colours in the mono look. `"film": true` on a `broll` frames old 4:3 film on black instead of stretching it; keep soft footage short.
+
+**Opening on a clip's own sound.** The first beat may be a `broll` with `hold` (about 6 s): real sound, from that moment in the footage, before the narrator starts. Use the clip's own picture with its own sound.
+
+**Pages.** `"assets": {"hgram": {"page": {"url": "https://www.history.navy.mil/…", "quote": "exact words"}}}`, then `npm run images`. It opens the page, fails if the quote isn't on it, and saves the picture. U.S. government pages only, unless the asset has a free `license`. If a site refuses the tool, save the page from your browser into `img/` and add `"saved": "img/page.html"`. Read what else is visible around the line: it must not contradict our facts.
 
 Map notes: coordinates in decimal degrees. A map beat must not cross the 180° meridian. For points closer than ~1° apart, set `span` (e.g. `[14, 4]`) and `center` so they don't overlap. Use `kind: "target"` (red) for the place the story is about.
 

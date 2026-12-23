@@ -24,6 +24,14 @@ export type BeatInfo = {
   at: (q: At | undefined, fallback: number) => number;
   layout: Layout;
   episode: Episode;
+  /** seconds into the beat when this picture (a shot) came on */
+  offset?: number;
+};
+
+/** where a run of spoken words starts in this beat, or -1 */
+export const runAt = (words: {w: string}[], text: string) => {
+  const q = text.split(/\s+/).map(norm).filter(Boolean), w = words.map((x) => norm(x.w));
+  return w.findIndex((_, i) => q.length > 0 && q.every((x, k) => w[i + k] === x));
 };
 
 export const BeatCtx = createContext<BeatInfo | null>(null);

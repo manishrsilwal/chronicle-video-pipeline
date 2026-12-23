@@ -1,9 +1,9 @@
 import React from 'react';
 import {AbsoluteFill, Img, OffthreadVideo, staticFile, useVideoConfig} from 'remotion';
 import {C, F} from '../theme';
-import {epFile, eo, io, mix, on, seg, useBeat} from '../anim';
+import {epFile, eo, io, mix, norm, on, runAt, seg, useBeat} from '../anim';
 import {Scrim} from '../components/chrome';
-import type {BarsScene, BrollScene, CountScene, DossierScene, PhotoScene, QuoteScene, TimelineScene, TitleScene, VersusScene} from '../types';
+import type {BarsScene, BigText, BrollScene, CountScene, DocScene, DossierScene, PhotoScene, QuoteScene, TimelineScene, TitleScene, VersusScene} from '../types';
 
 const Center: React.FC<{children: React.ReactNode; style?: React.CSSProperties}> = ({children, style}) => {
   const {layout} = useBeat();
@@ -28,17 +28,45 @@ const Center: React.FC<{children: React.ReactNode; style?: React.CSSProperties}>
   );
 };
 
+/** the muted look: near-greyscale pictures, so the accent colour marks the one thing to look at */
+const mono = (keep?: boolean) => `saturate(${keep ? 0.6 : 0.12}) contrast(1.06) brightness(0.9)`;
+/** pictures inside a beat, and every picture in the muted look, cut in hard; the older look fades each one up */
+const useCut = (t: number, d: number) => {
+  const {episode, offset} = useBeat();
+  return episode.look === 'mono' || offset !== undefined ? 1 : on(t, 0, d);
+};
+
+/** a few large words over the picture, which darkens as they land */
+const Big: React.FC<{big?: BigText}> = ({big}) => {
+  const {t, at, layout} = useBeat();
+  if (!big?.text) return null;
+  const short = layout.format === 'short';
+  const t0 = at(big.at, 0.15), k = on(t, t0, 0.35);
+  // shrink so the longest word (short) or the whole line (wide) fits; Archivo caps ≈ 0.7 em
+  const n = short ? Math.max(...big.text.split(' ').map((w) => w.length)) : big.text.length;
+  const size = Math.min(short ? 150 : 170, (short ? 800 : 1640) / (n * 0.7));
+  return (
+    <>
+      <AbsoluteFill style={{background: 'rgba(6,9,14,0.6)', opacity: big.at === undefined ? 1 : k}} />
+      <div style={{position: 'absolute', left: short ? 120 : 100, right: short ? 140 : 100, top: short ? 720 : big.up ? 270 : 530, textAlign: 'center', fontFamily: F.sans, color: '#fff', textShadow: '0 4px 40px rgba(0,0,0,0.7)', opacity: k, transform: `translateY(-50%) scale(${1 + Math.max(0, t - t0) * 0.006})`}}>
+        {big.small && <div style={{fontWeight: 600, fontSize: short ? 38 : 50, letterSpacing: short ? 5 : 9, marginBottom: 14}}>{big.small.toUpperCase()}</div>}
+        <div style={{fontWeight: 850, fontSize: size, lineHeight: 1, letterSpacing: -2, color: big.accent ? C.amber : '#fff'}}>{big.text.toUpperCase()}</div>
+      </div>
+    </>
+  );
+};
+
 const fmt = (v: number, d = 0) => v.toLocaleString('en-US', {minimumFractionDigits: d, maximumFractionDigits: d});
 
 /* ---------------- big number ---------------- */
 export const Count: React.FC<{scene: CountScene}> = ({scene}) => {
   const {t, dur, layout} = useBeat();
   const k = io(seg(t, 0.15, Math.min(1.6, dur * 0.5)));
-  const v = mix(scene.from ?? 0, scene.value, k);
+  const v = scene.plain ? scene.value : mix(scene.from ?? 0, scene.value, k);
   const size = layout.format === 'short' ? 230 : 250;
   return (
     <Center>
-      <div style={{fontFamily: F.sans, fontWeight: 900, fontSize: size, lineHeight: 0.9, color: C.amber, fontVariantNumeric: 'tabular-nums', letterSpacing: -4, opacity: on(t, 0, 0.3)}}>
+      <div style={{fontFamily: F.sans, fontWeight: 900, fontSize: size, lineHeight: 0.9, color: scene.plain ? '#fff' : C.amber, fontVariantNumeric: 'tabular-nums', letterSpacing: -4, opacity: on(t, 0, 0.3)}}>
         {scene.prefix ?? ''}
         {fmt(v, scene.decimals ?? 0)}
         {scene.suffix ?? ''}
@@ -60,10 +88,11 @@ export const Photo: React.FC<{scene: PhotoScene}> = ({scene}) => {
   const [z0, z1] = scene.zoom ?? [1.04, 1.16];
   const [fx, fy] = scene.focus ?? [0.5, 0.45];
   const p = seg(t, 0, dur + 0.4);
+  const cut = useCut(t, 0.35), muted = episode.look === 'mono';
   if ((scene.mode ?? 'full') === 'full') {
     const z = mix(z0, z1, p);
     return (
-      <AbsoluteFill style={{opacity: on(t, 0, 0.35)}}>
+      <AbsoluteFill style={{opacity: cut, overflow: 'hidden'}}>
         <Img
           src={src}
           style={{
@@ -74,12 +103,18 @@ export const Photo: React.FC<{scene: PhotoScene}> = ({scene}) => {
             objectPosition: `${fx * 100}% ${fy * 100}%`,
             transform: `scale(${z})`,
             transformOrigin: `${fx * 100}% ${fy * 100}%`,
-            filter: 'saturate(0.85) contrast(1.05)',
+            filter: muted ? mono(scene.color) : 'saturate(0.85) contrast(1.05)',
           }}
         />
-        <AbsoluteFill style={{background: 'rgba(11,14,20,0.18)'}} />
-        <Scrim layout={layout} />
-        {scene.label && <PrintLabel label={scene.label} sub={scene.sub} k={on(t, 0.5)} floating />}
+        {scene.ring && layout.format === 'wide' && (
+          <svg viewBox="0 0 1920 1080" style={{position: 'absolute', inset: 0, transform: `scale(${z})`, transformOrigin: `${fx * 100}% ${fy * 100}%`}}>
+            <ellipse cx={scene.ring[0] * 1920} cy={scene.ring[1] * 1080} rx={scene.ring[2] * 1920} ry={scene.ring[3] * 1080} fill="none" stroke={C.amber} strokeWidth={8 / z} strokeLinecap="round" pathLength={1} strokeDasharray="1 1" strokeDashoffset={1 - io(seg(t, 0.15, 0.75))} transform={`rotate(-4 ${scene.ring[0] * 1920} ${scene.ring[1] * 1080})`} />
+          </svg>
+        )}
+        {!muted && <AbsoluteFill style={{background: 'rgba(11,14,20,0.18)'}} />}
+        {!muted && <Scrim layout={layout} />}
+        <Big big={scene.big} />
+        {scene.label && <PrintLabel label={scene.label} sub={scene.sub} k={muted ? 1 : on(t, 0.5)} floating />}
       </AbsoluteFill>
     );
   }
@@ -106,8 +141,8 @@ export const Photo: React.FC<{scene: PhotoScene}> = ({scene}) => {
   );
 };
 
-const PrintLabel: React.FC<{label: string; sub?: string; k: number; floating?: boolean}> = ({label, sub, k, floating}) => {
-  const {layout} = useBeat();
+const PrintLabel: React.FC<{label: string; sub?: string; k: number; floating?: boolean; inset?: {x: number; y: number}}> = ({label, sub, k, floating, inset}) => {
+  const {layout, episode} = useBeat();
   const inner = (
     <div style={{textAlign: 'center', padding: floating ? '12px 22px' : '10px 8px 12px', opacity: k}}>
       <div style={{fontFamily: floating ? F.sans : F.mono, fontWeight: floating ? 800 : 600, fontSize: floating ? 40 : 22, color: floating ? C.ink : C.bg, letterSpacing: floating ? 0 : 0.5}}>{label}</div>
@@ -116,6 +151,9 @@ const PrintLabel: React.FC<{label: string; sub?: string; k: number; floating?: b
   );
   if (!floating) return inner;
   const {content} = layout;
+  // the muted look keeps the caption small and in the corner, so it doesn't compete with the picture
+  if (episode.look === 'mono' && layout.format === 'wide')
+    return <div style={{position: 'absolute', left: inset?.x ?? 84, bottom: inset?.y ?? 70, padding: '9px 16px', background: C.plate, fontFamily: F.mono, fontWeight: 600, fontSize: 25, letterSpacing: 1.2, color: C.ink, opacity: k}}>{[label, sub].filter(Boolean).join(' · ').toUpperCase()}</div>;
   return (
     <div style={{position: 'absolute', left: content.x + content.w / 2, top: content.y + content.h - 40, transform: 'translate(-50%, -100%)', background: C.plate, borderRadius: 4}}>
       {inner}
@@ -282,27 +320,49 @@ const clampLine = (t: number, ts: number[]) => {
   return 0;
 };
 
+const FILM = {x: 395, y: 48, w: 1130, h: 850};
+
 /* ---------------- b-roll clip (Veo / archive film). AI clips carry a small label. ---------------- */
 export const Broll: React.FC<{scene: BrollScene; aiTag: string; reconTag: string}> = ({scene, aiTag, reconTag}) => {
-  const {t, layout, episode} = useBeat();
+  const {t, layout, episode, offset} = useBeat();
   const {fps} = useVideoConfig();
   const recon = !!episode.assets?.[scene.src]?.recon;
   const isAi = scene.ai ?? episode.assets?.[scene.src]?.ai ?? false;
   // a reconstruction is drawn per format and timed to this beat (scripts/lib/recon.ts)
   const src = recon ? staticFile(`ep/video/recon-${scene.src}-${layout.format}.mp4`) : epFile(episode, scene.src);
+  const muted = episode.look === 'mono', film = !!scene.film && layout.format === 'wide' && !recon;
+  const cut = useCut(t, 0.3);
+  const video = (
+    <OffthreadVideo
+      src={src}
+      muted={!scene.hold}
+      // a reconstruction runs on the beat's clock, so cutting away and back doesn't restart it
+      startFrom={Math.round(((scene.start ?? 0) + (recon ? offset ?? 0 : 0)) * fps)}
+      style={{width: '100%', height: '100%', objectFit: 'cover', filter: !muted ? undefined : recon ? 'url(#one-accent)' : film ? 'saturate(0.3) brightness(0.72) contrast(1.2)' : mono(scene.color)}}
+    />
+  );
   return (
-    <AbsoluteFill style={{opacity: on(t, 0, 0.3)}}>
-      <OffthreadVideo src={src} muted={!scene.hold} startFrom={Math.round((scene.start ?? 0) * fps)} style={{width: '100%', height: '100%', objectFit: 'cover'}} />
-      {!recon && <AbsoluteFill style={{background: 'rgba(11,14,20,0.22)'}} />}
-      <Scrim layout={layout} a={recon ? 0.3 : 0.9} />
+    <AbsoluteFill style={{opacity: cut, background: film ? '#07090D' : undefined}}>
+      {muted && recon && (
+        // the reconstruction's red joins its amber, so one colour marks the thing to look at; white and blue stay
+        <svg width="0" height="0" style={{position: 'absolute'}}>
+          <filter id="one-accent" colorInterpolationFilters="sRGB">
+            <feColorMatrix values="1 0 0 0 0  .554 -.24 .686 0 0  0 0 1 0 0  0 0 0 1 0" />
+          </filter>
+        </svg>
+      )}
+      {film ? <div style={{position: 'absolute', left: FILM.x, top: FILM.y, width: FILM.w, height: FILM.h, overflow: 'hidden'}}>{video}</div> : video}
+      {!recon && !muted && <AbsoluteFill style={{background: 'rgba(11,14,20,0.22)'}} />}
+      {!muted && !film && <Scrim layout={layout} a={recon ? 0.3 : 0.9} />}
+      <Big big={scene.big} />
       {(isAi || recon) && (
         <div style={{position: 'absolute', right: layout.format === 'short' ? 150 : 60, top: layout.format === 'short' ? 400 : 140, fontFamily: F.mono, fontWeight: 500, fontSize: 18, color: 'rgba(236,230,216,0.75)', background: 'rgba(10,12,17,0.6)', padding: '3px 8px'}}>
           {recon ? reconTag : aiTag}
         </div>
       )}
-      {scene.label && <PrintLabel label={scene.label} k={on(t, 0.4)} floating />}
+      {scene.label && <PrintLabel label={scene.label} k={muted ? 1 : on(t, 0.4)} floating inset={film ? {x: FILM.x + 18, y: 1080 - FILM.y - FILM.h + 18} : undefined} />}
       {(scene.heard ?? []).filter((h) => t >= h.from && t < h.to).map((h) => (
-        <div key={h.from} style={{position: 'absolute', left: '10%', right: '10%', top: layout.content.y + layout.content.h, textAlign: 'center', fontFamily: F.sans, fontWeight: 800, fontSize: 56, lineHeight: 1.15, color: C.ink, textShadow: '0 2px 14px rgba(0,0,0,0.9)'}}>{`“${h.text}”`}</div>
+        <div key={h.from} style={{position: 'absolute', left: '10%', right: '10%', top: film ? FILM.y + FILM.h + 26 : layout.content.y + layout.content.h, textAlign: 'center', fontFamily: F.sans, fontWeight: 800, fontSize: 56, lineHeight: 1.15, color: C.ink, textShadow: '0 2px 14px rgba(0,0,0,0.9)'}}>{`“${h.text}”`}</div>
       ))}
     </AbsoluteFill>
   );
@@ -320,5 +380,43 @@ export const Title: React.FC<{scene: TitleScene}> = ({scene}) => {
       </div>
       <div style={{width: 240 * on(t, 0.5, 0.6), height: 4, background: C.amber, marginTop: 28}} />
     </Center>
+  );
+};
+
+/* ---------------- a real page: the camera sits on the quoted line, a highlighter follows the voice ---------------- */
+export const Doc: React.FC<{scene: DocScene}> = ({scene}) => {
+  const {t, words, layout, episode} = useBeat();
+  const page = episode.assets?.[scene.src]?.page;
+  if (!page?.boxes?.length || !page.w || !page.h) return null;
+  const {boxes, w, h, quote} = page;
+  const {W, H} = layout, short = layout.format === 'short';
+  // one box per quoted word; the check makes sure the narrator says them all in this beat
+  const said = quote.split(/\s+/).filter((x) => norm(x)), i0 = Math.max(0, runAt(words, quote));
+  const x0 = Math.min(...boxes.map((b) => b[0])), x1 = Math.max(...boxes.map((b) => b[0] + b[2]));
+  const y0 = Math.min(...boxes.map((b) => b[1])), y1 = Math.max(...boxes.map((b) => b[1] + b[3]));
+  const cy = short ? 720 : H / 2;
+  const near = Math.min(short ? 2.6 : 3.4, (short ? 900 : 1680) / (x1 - x0), (H * 0.4) / (y1 - y0));
+  const first = words[i0]?.a ?? 1;
+  const s = near * mix(0.8, 1, io(seg(t, 0, Math.max(first, 0.6)))) + 0.02 * Math.max(0, t - first);
+  const half = ((y1 - y0) / 2) * s, lit = half + 26, dark = half + 110;
+  const shade = (a: number) => `rgba(7,9,13,${a})`;
+  let k = 0;
+  return (
+    <AbsoluteFill style={{background: '#fff', overflow: 'hidden'}}>
+      <div style={{position: 'absolute', width: w, height: h, transformOrigin: '0 0', transform: `translate(${W / 2 - ((x0 + x1) / 2) * s}px, ${cy - ((y0 + y1) / 2) * s}px) scale(${s})`}}>
+        <Img src={epFile(episode, scene.src)} style={{width: w, height: h}} />
+        {quote.split(/\s+/).map((x, i) => {
+          const b = boxes[i];
+          if (!b) return null;
+          const word = norm(x) ? words[i0 + k++] : words[i0 + Math.max(0, k - 1)];
+          if (!word) return null;
+          const next = boxes[i + 1], same = next && Math.abs(next[1] - b[1]) < b[3] / 2;
+          const end = Math.min(word.a + 0.5, k < said.length ? words[i0 + k]?.a ?? word.b : word.b);
+          return <div key={i} style={{position: 'absolute', left: b[0] - (i ? 0 : 3), top: b[1] - 2, height: b[3] + 4, width: ((same ? next[0] - b[0] : b[2] + 3) + (i ? 0 : 3)) * seg(t, word.a, Math.max(end, word.a + 0.05)), background: C.amber, mixBlendMode: 'multiply'}} />;
+        })}
+      </div>
+      <AbsoluteFill style={{background: `linear-gradient(${shade(0.95)} 0, ${shade(0.93)} ${cy - dark}px, transparent ${cy - lit}px, transparent ${cy + lit}px, ${shade(0.93)} ${cy + dark}px, ${shade(0.95)} 100%)`}} />
+      {scene.label && <PrintLabel label={scene.label} k={1} floating />}
+    </AbsoluteFill>
   );
 };

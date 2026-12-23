@@ -31,7 +31,7 @@ topic.md (human brief + research)
 ## 2. The channel's formula
 
 1. **One moment, not a topic.** Not "the history of Everest" but "11:30 a.m., 29 May 1953: fifteen minutes on top." The hook is anchored to an exact date and, when it is known, the hour. That is the channel's signature.
-2. **The first sentence is the hook:** a date or time, a named person or a hard number, then a twist. Never open with "Did you know", "In this video", "Imagine", "Have you ever", "Little did they know", "What if I told you", or a question to the viewer.
+2. **The first sentence is the hook** (long videos: open on the strangest fact instead, section 7): a date or time, a named person or a hard number, then a twist. Never open with "Did you know", "In this video", "Imagine", "Have you ever", "Little did they know", "What if I told you", or a question to the viewer.
 3. **One question runs through the whole video** (why did it fail? how did the news get out? who was first? where did it go?). Each beat moves it forward. Answer it before the end.
 4. **Named people, exact numbers, real places.** "Tenzing Norgay stalled about 250 metres short", not "a climber came close".
 5. **Causal chain:** this happened, so this, which meant this. Geography, money and incentives often explain "why".
@@ -114,6 +114,7 @@ Add voice tags so the read sounds like a person telling the story, not a list be
   "hook": "One plain sentence for the description's first line.",
   "tags": ["history", "3–6 more"],
   "formats": ["short"],                 // or ["wide"] for long-form, or both
+  "look": "mono",                       // long videos only
   "tone": "grave",                      // grave | neutral | brisk (section 5)
   "voice": {"style": "…"},              // the voice direction for this story (section 5); never a voiceName
   "thumbnail": {"text": "≤ 5 words", "kicker": "PLACE · YEAR", "src": "assetKey"},   // long-form only: a photo asset, text that makes people click without overstating; it is fact-checked
@@ -124,6 +125,7 @@ Add voice tags so the read sounds like a person telling the story, not a list be
       "tts": "Exactly what the narrator <short pause> says for this beat.",   // optional: say word for word plus <voice tags> (section 5)
       "header": ["MAY 29, 1953:", "11:30 A.M."],   // optional; 1–2 lines, UPPER CASE, ≤ 24 chars each
       "scene": { "type": "…", … },                 // see section 7
+      "shots": [{ "at": "word", "scene": { … } }],   // optional: more pictures in this beat (section 7)
       "stamp": { "top": "RESULT:", "main": "EMPTY-HANDED", "at": "empty" },  // optional; main ≤ 20 chars; ≤ 2 per Short
       "sfx": [{ "type": "stamp", "at": "word" }]   // optional, only where a sound marks something: tick|paper|whoosh|stamp|glass|scratch|switch
     }
@@ -131,7 +133,8 @@ Add voice tags so the read sounds like a person telling the story, not a list be
   "sources": ["Author (Year). Title. Publisher.", "Institution, 'Page title' (domain)"],
   "assets": {
     "hunt":  { "file": "img/hunt.jpg", "commons": "File:Exact Wikimedia Commons title.jpg" },
-    "storm": { "file": "video/storm.mp4", "ai": true }
+    "storm": { "file": "video/storm.mp4", "ai": true },
+    "report": { "page": { "url": "https://….gov/…", "quote": "exact words on that page" } }
   }
 }
 ```
@@ -154,6 +157,11 @@ The same scene is laid out for both 9:16 and 16:9, so describe *what* to show, n
 | `quote` | a real, sourced quotation | `text`, `who`, `when?`, `at?` | ≤ 25 words. The narrator reads the quote aloud, word for word, inside `say` (never stop at "…he answered:" and leave it silent); put `at` on the quote's first word, so it appears as it is spoken |
 | `broll` | a video clip (archive film or AI) | `src` (asset key), `ai?`, `start?` (seconds into clip), `label?`, `hold?`, `heard?` | AI clips need `"ai": true`. `hold` (seconds) with `"say": ""` plays the clip alone with its own sound: use it only when the topic notes say the clip has usable original sound |
 | `title` | silent chapter card (`"say": ""`) or final line | `kicker?`, `title` | title ≤ 20 chars |
+| `doc` | a real page as evidence: the camera sits on the line, a highlighter follows the voice | `src` = an asset with `page: {url, quote}`, `label?` (whose page it is). `say` in that beat reads `quote` word for word, starting within about 2 seconds, so keep the words before it short | U.S. government pages (.gov, .mil) from the sources only; `quote` ≤ 25 words, copied exactly |
+
+**More pictures inside a beat.** `"shots": [{"at": "mines", "scene": {…}}, …]` cuts to a new picture just before that word while the narrator goes on. A shot is a `photo`, `broll`, `doc` or `count`; list them in the order they are heard. Naming the beat's own reconstruction again returns to it where the voice is, not at its start. Shots are fact-checked like any scene.
+
+**Focus text.** `photo` and `broll` take `"big": {"text": "24 JULY 1987", "small": "PERSIAN GULF", "at?": "word", "accent?": true, "up?": true}`: one to five large words over the darkened picture. Use it only when the viewer must hold on to one thing (a date, a place, a term, the number that matters), about once every 20 seconds at most. `accent` colours it, only when those words are the thing to look at. `up` moves it clear of something lower in the frame.
 
 **Map notes:**
 - `kind: "target"` (red) marks the place the story is about, and `"quiet"` (grey) marks context.
@@ -178,6 +186,18 @@ The same scene is laid out for both 9:16 and 16:9, so describe *what* to show, n
 - **A modern photo shown during a historical claim** must say it is modern ("today", "modern satellite image").
 - **No extra fields** (`act`, a top-level `style`, a voice provider or `voiceName`). The pipeline ignores them; the voice is Enzo, set in the channel config. Only `voice.style` is allowed (section 5).
 - **Long scripts** (over a Short's word range) set `"formats": ["wide"]`; Shorts are written separately.
+
+### Long videos: the opening, the look, the ending
+
+Set `"look": "mono"`: pictures go near-greyscale and the one accent colour (amber) marks only the thing to look at. Rules for the writing:
+
+1. **Open on the strangest or most dangerous fact, not on the date.** "The Navy was using a tanker as a minesweeper" comes first; the date can be focus text on the picture. Tell the whole story in small in the first 45 to 90 seconds, then go back to the start.
+2. **Something new to look at at least every 6 seconds in the first minute.** Put several pictures inside one beat with `shots`. A map that only moves is still one picture. The check names every stretch over 7 seconds.
+3. **One named person, early, who comes back.** Someone the sources name and describe: a captain, a sailor, a clerk, a victim. No sourced person? Say so in `notes`; never invent one.
+4. **Never talk about a picture we can't show.** If the narration says "the photo of that moment", that photo must be on screen. Otherwise cut the line, or show the page that describes it.
+5. **A chapter ends on a question or a turn**, and a big number gets a sourced comparison.
+6. **The last beat returns to the opening picture**, which now means something else.
+7. **Deaths are a plain number** (`count` with `"plain": true`): white, no counting up, quieter music.
 
 ### Long videos and their Shorts
 - A long video (10–15 min, 1,250–1,900 words) needs `title` beats as chapter cards. Each becomes a YouTube chapter, so give 4–8 of them, at least 1 minute apart, with short plain names ("A floating town"). **The narrator never reads a chapter number or name:** the card is silent, a break of about three seconds between chapters, so its `say` is an empty string: `{"id": "ch2", "say": "", "scene": {"type": "title", "kicker": "Chapter 2", "title": "The first convoy"}}`. It is the only kind of beat without narration, and never the first or last. The next line starts the new scene and doesn't repeat the title.
@@ -230,4 +250,5 @@ Return **only** JSON, with no commentary. `facts` is required: an answer without
 - [ ] Every number, date, name, place and quote has a `facts` row with a specific source.
 - [ ] Every `src` is a key in `assets`, and every AI asset has `"ai": true` and a Veo prompt.
 - [ ] No banned phrases (section 2), no stock closers (section 4), no invented dialogue.
+- [ ] Long video: strangest fact first, a new picture at least every 6 seconds in the first minute (`shots`), one named person who returns, no picture mentioned that isn't shown, an ending on the opening picture.
 - [ ] The scene sequence and the ending differ from the past episodes you were shown.

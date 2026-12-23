@@ -8,6 +8,7 @@ import {claudeBin, claudeCfg, runClaude} from './claude-run';
 import {EpisodeSchema} from './schema';
 import {jsonFrom, type GeminiAnswer} from './gemini';
 import {htmlToText, type Source} from './sources';
+import {scenesOf} from '../../src/timeline';
 import type {Verdict} from './grounded';
 import type {Episode} from '../../src/types';
 
@@ -133,8 +134,7 @@ ${brief}`;
     const n = words(ep);
     if (n < t.minWords * 0.9 || n > t.maxWords * 1.1) problems.push(`${n} words`);
     for (const b of ep.beats) {
-      const sc: any = b.scene;
-      if (sc.src && !before.assets?.[sc.src]) problems.push(`beat ${b.id} uses unknown asset ${sc.src}`);
+      for (const {key, scene: sc} of scenesOf(b) as {key: string; scene: any}[]) if (sc.src && !before.assets?.[sc.src]) problems.push(`beat ${key} uses unknown asset ${sc.src}`);
     }
   }
   const failed = verdicts.filter((v) => v.verdict !== 'confirmed');
