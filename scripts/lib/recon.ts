@@ -21,7 +21,7 @@ export const reconFile = (key: string, format: Format) => `video/recon-${key}-${
 
 /** text passed straight to an on-screen item instead of through T(): it would skip the fact-check */
 export const rawText = (scene: string) =>
-  [...scene.matchAll(/\b(BigText|Stamp|XMarker|MapPin|Card|Counter|PaperDoc)\(\s*(["'])|\b(label|title|caption|prefix|suffix|sentence)=\s*(["'])(?=[^"']*[A-Za-z0-9])|\blines=\s*\[\s*["']/g)].map((m) => m[0]);
+  [...scene.matchAll(/\b(BigText|Note|Stamp|XMarker|MapPin|Card|Counter|PaperDoc)\(\s*(["'])|\b(label|title|caption|prefix|suffix|sentence)=\s*(["'])(?=[^"']*[A-Za-z0-9])|\blines=\s*\[\s*["']/g)].map((m) => m[0]);
 
 /** the skill's audio/timing.json for one beat: a line per sentence, times relative to the beat's window */
 export const reconTiming = (timings: Timings, beat: number) => {

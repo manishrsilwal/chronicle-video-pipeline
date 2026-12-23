@@ -6,7 +6,7 @@ Keys are [(t, value), ...] lists, eased between neighbours.
 import math
 
 import skia
-from engine import CREAM, Item, draw_text, ease_in_out, paint, ramp
+from engine import CREAM, BigText, Item, draw_text, ease_in_out, paint, ramp
 
 AMBER = (255, 162, 87)
 RED = (214, 64, 48)
@@ -197,3 +197,22 @@ class Smoke(Item):
         for k in range(5):
             u = ((t - self.t_in) * 0.35 + k / 5) % 1.0
             c.drawCircle(self.x + 260 * u * self.s, self.y - 700 * u * self.s, (60 + 220 * u) * self.s, paint((70, 70, 74), 0.45 * a * (1 - u), blur=30))
+
+
+class Note(BigText):
+    """Small print fixed to the screen instead of the world ("POSITIONS APPROXIMATE"), so camera moves never clip it.
+    y is the fraction of the frame height; size is in 4K screen pixels."""
+
+    def __init__(self, text, t_in, t_out=None, y=0.72, size=125):
+        super().__init__(text, 0, 0, size, t_in, t_out, font="label", rgb=(190, 190, 190), grunge=False, shadow=False)
+        self.fy = y
+
+    def bounds(self, res):
+        return skia.Rect.MakeLTRB(-1e6, -1e6, 1e6, 1e6)
+
+    def draw(self, c, res, t):
+        v = c.getLocalClipBounds()  # what the camera sees, in world units
+        k = v.width() / 3840
+        c.save(); c.translate(v.centerX(), v.top() + v.height() * self.fy); c.scale(k, k)
+        super().draw(c, res, t)
+        c.restore()

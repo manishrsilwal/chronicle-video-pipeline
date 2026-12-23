@@ -294,7 +294,7 @@ export const Broll: React.FC<{scene: BrollScene; aiTag: string; reconTag: string
     <AbsoluteFill style={{opacity: on(t, 0, 0.3)}}>
       <OffthreadVideo src={src} muted startFrom={Math.round((scene.start ?? 0) * fps)} style={{width: '100%', height: '100%', objectFit: 'cover'}} />
       {!recon && <AbsoluteFill style={{background: 'rgba(11,14,20,0.22)'}} />}
-      <Scrim layout={layout} a={recon && layout.format === 'wide' ? 0.3 : 0.9} />
+      <Scrim layout={layout} a={recon ? 0.3 : 0.9} />
       {(isAi || recon) && (
         <div style={{position: 'absolute', right: layout.format === 'short' ? 150 : 60, top: layout.format === 'short' ? 400 : 140, fontFamily: F.mono, fontWeight: 500, fontSize: 18, color: 'rgba(236,230,216,0.75)', background: 'rgba(10,12,17,0.6)', padding: '3px 8px'}}>
           {recon ? reconTag : aiTag}

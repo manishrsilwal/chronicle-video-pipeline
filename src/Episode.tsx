@@ -87,7 +87,7 @@ const EndCard: React.FC<{props: EpisodeProps; t: number}> = ({props, t}) => {
   const {content} = layout;
   const fr = Math.max(0, Math.min(67, Math.floor(t * 24))); // the end card starts on a rounded frame, so t can be a hair below 0
   const short = props.format === 'short';
-  const names = props.credits.map((c) => [c.author, c.license].filter(Boolean).join(', ')).filter(Boolean);
+  const names = [...new Set(props.credits.map((c) => [c.author, c.license].filter(Boolean).join(', ')).filter(Boolean))];
   const lines = names.length ? ['Images: ' + names.slice(0, 6).join('; '), 'Sources and full credits in the description'] : ['Sources in the description'];
   return (
     <AbsoluteFill style={{opacity: on(t, 0, 0.4)}}>

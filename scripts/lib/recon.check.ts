@@ -14,6 +14,7 @@ assert.deepEqual(t2.segments.map((s) => s.vo), ['Two U.S. helicopters fired.', '
 
 assert.deepEqual(rawText('BigText(T("24 JULY"), 0, 0)\nStamp(T("HIT"), 1, 2)'), []);
 assert.equal(rawText('BigText("24 JULY", 0, 0)').length, 1);
+assert.equal(rawText('Note("NOT TO SCALE", 0.5)').length, 1);
 assert.equal(rawText('Print("P01", 0, 0, 100, label="BRIDGETON")').length, 1);
 assert.equal(rawText('Print("P01", 0, 0, 100, label=T("BRIDGETON"))').length, 0);
 assert.equal(rawText('Card(0, 0, 10, 10, 1, title=T("A"), lines=["raw"])').length, 1);
