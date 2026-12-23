@@ -21,6 +21,16 @@ You are writing `episode.json` for the history channel named in `config/channel.
 - Long-form: 900–1,500 words, 30–60 beats. Use `title` beats as chapter cards.
 - Write for the ear: short sentences, numbers as they are said. Avoid parentheses, abbreviations and symbols in `say` (write "metres", not "m").
 
+## Voice tags
+
+Add voice tags so the read sounds like a person telling the story, not a list being read. Put them in an optional `tts` field: the beat's `say` **word for word, same punctuation**, with tags in angle brackets where the sound happens. The check refuses a `tts` whose words differ from `say`, and the voice then reads `say`. On-screen text, captions and the fact-check use `say` only.
+
+- Pauses: `<short pause>` before a reveal, a number that matters or a turn ("…and then <short pause> the tanker hit a mine."); `<long pause>` only after a death, or before the final line. About one pause per 2–3 beats; never two in a row.
+- Breath and reactions, rarely, where a narrator would really make them: `<breath>` before a long sentence after a hard moment, `<exhales>` or `<sigh>` after a loss or a blunder. At most one every 4–5 beats, none in the first beat of a Short.
+- Never in this channel: laughter (`<laugh>`, `<chuckle>`…), `<gasp>`, `<shout>`, `<scream>`, `<cry>`, `<sob>`, `<whispers>`; nothing that plays a person in the story. The narrator reacts to the story; it never acts out the scene.
+- Angle brackets only: `[...]` marks speakers on this voice model. No sound effects (explosions, applause); the pipeline adds sfx.
+- Leave `tts` out of a beat that needs no tag. `grave` episodes use pauses, almost no reactions.
+
 ## episode.json
 
 ```jsonc
@@ -30,7 +40,7 @@ You are writing `episode.json` for the history channel named in `config/channel.
   "hook": "One-sentence description opener",
   "tags": ["history", "..."],
   "thumbnail": { "text": "≤ 5 words", "kicker": "PLACE · YEAR", "src": "assetKey" },  // long-form only; fact-checked like other on-screen text
-  "beats": [ { "id": "hook", "say": "…", "header": ["MAY 29, 1953:", "11:30 A.M."], "scene": { … }, "stamp": { … } } ],
+  "beats": [ { "id": "hook", "say": "…", "tts": "… <short pause> …", "header": ["MAY 29, 1953:", "11:30 A.M."], "scene": { … }, "stamp": { … } } ],
   "sources": ["Author (year). Title. Publisher.", "Archive / museum page …"],
   "assets": { "hunt": { "file": "img/hunt.jpg", "commons": "File:Exact Commons title.jpg" } }
 }

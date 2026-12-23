@@ -56,6 +56,10 @@ export const splitWords = (say: string) => {
 export const scriptWords = (ep: Episode) => ep.beats.flatMap((b, i) => splitWords(b.say).map((w) => ({w, beat: i})));
 export const fullScript = (ep: Episode) => ep.beats.map((b) => b.say.trim()).join('\n\n');
 export const wordCount = (ep: Episode) => scriptWords(ep).length;
+/** `tts` is `say` plus <tags>: strip the tags and the words must be identical, or the voice reads `say` */
+export const untag = (s: string) => s.replace(/<[^<>]*>/g, ' ').replace(/\s+/g, ' ').trim();
+export const ttsMismatch = (b: {say: string; tts?: string}) => b.tts !== undefined && splitWords(untag(b.tts)).join(' ') !== splitWords(b.say).join(' ');
+export const spokenText = (b: {say: string; tts?: string}) => (b.tts && !ttsMismatch(b) ? b.tts : b.say);
 export const nrm = (s: string) => s.toLowerCase().normalize('NFKD').replace(/[^a-z0-9]/g, '');
 
 /* ---------------- wav ---------------- */

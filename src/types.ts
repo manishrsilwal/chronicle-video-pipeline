@@ -34,6 +34,8 @@ export type Beat = {
   id: string;
   /** the narration for this beat, exactly as it should be spoken */
   say: string;
+  /** optional: `say` word for word plus inline voice tags such as <short pause>, sent to the TTS instead of `say` */
+  tts?: string;
   /** two short upper-case lines in the amber header plate, e.g. ["APRIL 18, 1942:", "16 BOMBERS, ONE DECK"] */
   header?: [string, string] | [string];
   scene: Scene;

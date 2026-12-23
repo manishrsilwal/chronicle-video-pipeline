@@ -182,7 +182,7 @@ export const cutsOf = (orig: Episode, cut: Episode): string[] | string => {
       ['stamp', o.stamp && `${o.stamp.top} ${o.stamp.main}`, c.stamp && `${c.stamp.top} ${c.stamp.main}`],
     ];
     // everything except those texts and the scene must be identical (a stamp may go entirely); the scene is compared by sceneCuts
-    const strip = (b: any, keepStamp: boolean) => ({...b, say: undefined, header: undefined, stamp: keepStamp && b.stamp ? {...b.stamp, top: undefined, main: undefined} : undefined, scene: undefined});
+    const strip = (b: any, keepStamp: boolean) => ({...b, say: undefined, tts: undefined, header: undefined, stamp: keepStamp && b.stamp ? {...b.stamp, top: undefined, main: undefined} : undefined, scene: undefined});
     if (!same(strip(o, !!c.stamp), strip(c, true))) return `beat "${o.id}": something other than the on-screen text changed`;
     const bad = sceneCuts(o.scene, c.scene, `beat "${o.id}" scene`, out, o.scene?.type === 'quote');
     if (bad) return bad;

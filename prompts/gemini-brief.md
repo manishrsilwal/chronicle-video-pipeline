@@ -89,6 +89,16 @@ Write for the ear:
 - Small numbers as words ("fifteen"), big exact numbers as digits ("193,000").
 - No parentheses, no abbreviations the narrator can't say, no emoji.
 
+### Voice tags
+
+Add voice tags so the read sounds like a person telling the story, not a list being read. Put them in an optional `tts` field: the beat's `say` **word for word, same punctuation**, with tags in angle brackets where the sound happens. The check refuses a `tts` whose words differ from `say`, and the voice then reads `say`. On-screen text, captions and the fact-check use `say` only.
+
+- Pauses: `<short pause>` before a reveal, a number that matters or a turn ("…and then <short pause> the tanker hit a mine."); `<long pause>` only after a death, or before the final line. About one pause per 2–3 beats; never two in a row.
+- Breath and reactions, rarely, where a narrator would really make them: `<breath>` before a long sentence after a hard moment, `<exhales>` or `<sigh>` after a loss or a blunder. At most one every 4–5 beats, none in the first beat of a Short.
+- Never in this channel: laughter (`<laugh>`, `<chuckle>`…), `<gasp>`, `<shout>`, `<scream>`, `<cry>`, `<sob>`, `<whispers>`; nothing that plays a person in the story. The narrator reacts to the story; it never acts out the scene.
+- Angle brackets only: `[...]` marks speakers on this voice model. No sound effects (explosions, applause); the pipeline adds sfx.
+- Leave `tts` out of a beat that needs no tag. `grave` episodes use pauses, almost no reactions.
+
 ## 6. episode.json — exact format
 
 ```jsonc
@@ -104,6 +114,7 @@ Write for the ear:
     {
       "id": "short-unique-id",
       "say": "Exactly what the narrator says for this beat.",
+      "tts": "Exactly what the narrator <short pause> says for this beat.",   // optional: say word for word plus <voice tags> (section 5)
       "header": ["MAY 29, 1953:", "11:30 A.M."],   // optional; 1–2 lines, UPPER CASE, ≤ 24 chars each
       "scene": { "type": "…", … },                 // see section 7
       "stamp": { "top": "RESULT:", "main": "EMPTY-HANDED", "at": "empty" },  // optional; main ≤ 20 chars; ≤ 2 per Short
@@ -205,6 +216,7 @@ Return **only** JSON, with no commentary. `facts` is required: an answer without
 
 - [ ] Word count is in range, and the first sentence is a hook in a pattern different from the last two episodes.
 - [ ] Every `at` word appears in that beat's `say`.
+- [ ] Every `tts` is its `say` word for word plus `<angle>` voice tags, within the limits of section 5.
 - [ ] Every route `from`/`to`/`via` name matches a point `name` in the same beat.
 - [ ] Header lines ≤ 24 chars, stamp `main` ≤ 20 chars, ≤ 2 stamps.
 - [ ] Every number, date, name, place and quote has a `facts` row with a specific source.

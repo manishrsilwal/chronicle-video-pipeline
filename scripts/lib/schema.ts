@@ -39,6 +39,7 @@ export const EpisodeSchema = z.object({
       z.object({
         id: z.string(),
         say: z.string().min(2),
+        tts: z.string().optional(),
         header: z.union([z.tuple([z.string()]), z.tuple([z.string(), z.string()])]).optional(),
         scene,
         stamp: z.object({top: z.string(), main: z.string(), at, pos: z.enum(['bottom', 'left', 'right', 'top']).optional()}).optional(),

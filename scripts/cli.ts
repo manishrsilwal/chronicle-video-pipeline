@@ -38,7 +38,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import {spawnSync} from 'node:child_process';
 import {
-  ROOT, buildTimings, channel, epDir, estimateWords, ffmpeg, fullScript, loadEnv, log, outDir, readEpisode, readJson, scriptWords, splitWords, toSrt, warn, wavDuration, wordCount, writeJson, alignWords, nrm, silences, snapToSilences,
+  ROOT, buildTimings, channel, epDir, estimateWords, ffmpeg, fullScript, loadEnv, log, outDir, readEpisode, readJson, scriptWords, splitWords, toSrt, ttsMismatch, warn, wavDuration, wordCount, writeJson, alignWords, nrm, silences, snapToSilences,
   targetFor,
   toneOf,
   wpmOf,
@@ -437,6 +437,8 @@ const cmdCheck = (slugArg?: string) => {
   const maxShort = targetFor('short', toneOf(ep)).maxWords;
   if (fm.includes('short') && n > maxShort) warn(`too long for a ${toneOf(ep)} Short (${n} words): trim to ${maxShort}, or set "formats": ["wide"]`);
   ep.beats.forEach((b, i) => {
+    if (ttsMismatch(b)) err(`beat ${i + 1} (${b.id}): tts must be say word for word plus <tags>; it is not`);
+    if (b.tts && /\[[^\]]*\]/.test(b.tts)) err(`beat ${i + 1} (${b.id}): tts uses [square] tags; this voice model wants <angle> tags ([…] marks speakers)`);
     const words = splitWords(b.say);
     const has = (q: string | number | undefined) => q === undefined || typeof q === 'number' || words.some((w) => nrm(w).startsWith(nrm(q.split('#')[0])));
     const refs: (string | number | undefined)[] = [b.stamp?.at, ...(b.sfx ?? []).map((s) => s.at)];

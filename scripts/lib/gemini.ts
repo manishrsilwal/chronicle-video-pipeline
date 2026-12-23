@@ -1,7 +1,7 @@
 import fs from 'node:fs';
 import crypto from 'node:crypto';
 import path from 'node:path';
-import {ROOT, channel, ffmpeg, log, readPrompt, toneCfg, toneOf, wavFromPcm16, warn, wordsByTone} from './core';
+import {ROOT, channel, ffmpeg, log, readPrompt, spokenText, toneCfg, ttsMismatch, toneOf, wavFromPcm16, warn, wordsByTone} from './core';
 import type {Episode} from '../../src/types';
 
 const WAITS = [5, 15, 30, 60, 120, 180];
@@ -299,7 +299,8 @@ const chunks = (ep: Episode, maxChars = 1800) => {
   const out: string[] = [];
   let cur = '';
   for (const b of ep.beats) {
-    const s = b.say.trim();
+    if (ttsMismatch(b)) warn(`beat "${b.id}": tts is not say word for word; reading say`);
+    const s = spokenText(b).trim();
     if (cur && cur.length + s.length > maxChars) out.push(cur), (cur = '');
     cur += (cur ? '\n\n' : '') + s;
   }
