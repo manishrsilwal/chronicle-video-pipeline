@@ -21,6 +21,12 @@ You are writing `episode.json` for the history channel named in `config/channel.
 - Long-form: 900–1,500 words, 30–60 beats. Use `title` beats as chapter cards.
 - Write for the ear: short sentences, numbers as they are said. Avoid parentheses, abbreviations and symbols in `say` (write "metres", not "m").
 
+## Voice direction
+
+Give the voice a direction written for this story in `"voice": {"style": "…"}` (it replaces the tone's default). Three parts, two or three sentences: the tone's delivery and pace in plain words, one picture from the story's own world for the voice to sit in, and "no hype, no sing-song". Example for a 1904 police-records story: "Gritty, understated documentary narrator. Calm, slightly dry and crisp, like pulling dusty Victorian charge books off a police shelf. Brisk conversational pace, no hype, no sing-song." Don't name a speed in numbers, a person to imitate, an accent, or a voice: the voice is always Enzo and the pace comes from the tone.
+
+Rhythm comes from the writing first, tags second: a dash before a turn, a short question the next sentence answers ("Stephen McNickle? He broke into a draper's shop…"), a three-word sentence after a long one.
+
 ## Voice tags
 
 Add voice tags so the read sounds like a person telling the story, not a list being read. Put them in an optional `tts` field: the beat's `say` **word for word, same punctuation**, with tags in angle brackets where the sound happens. The check refuses a `tts` whose words differ from `say`, and the voice then reads `say`. On-screen text, captions and the fact-check use `say` only.

@@ -89,6 +89,12 @@ Write for the ear:
 - Small numbers as words ("fifteen"), big exact numbers as digits ("193,000").
 - No parentheses, no abbreviations the narrator can't say, no emoji.
 
+### Voice direction
+
+Give the voice a direction written for this story in `"voice": {"style": "…"}` (it replaces the tone's default). Three parts, two or three sentences: the tone's delivery and pace in plain words, one picture from the story's own world for the voice to sit in, and "no hype, no sing-song". Example for a 1904 police-records story: "Gritty, understated documentary narrator. Calm, slightly dry and crisp, like pulling dusty Victorian charge books off a police shelf. Brisk conversational pace, no hype, no sing-song." Don't name a speed in numbers, a person to imitate, an accent, or a voice: the voice is always Enzo and the pace comes from the tone.
+
+Rhythm comes from the writing first, tags second: a dash before a turn, a short question the next sentence answers ("Stephen McNickle? He broke into a draper's shop…"), a three-word sentence after a long one.
+
 ### Voice tags
 
 Add voice tags so the read sounds like a person telling the story, not a list being read. Put them in an optional `tts` field: the beat's `say` **word for word, same punctuation**, with tags in angle brackets where the sound happens. The check refuses a `tts` whose words differ from `say`, and the voice then reads `say`. On-screen text, captions and the fact-check use `say` only.
@@ -109,6 +115,7 @@ Add voice tags so the read sounds like a person telling the story, not a list be
   "tags": ["history", "3–6 more"],
   "formats": ["short"],                 // or ["wide"] for long-form, or both
   "tone": "grave",                      // grave | neutral | brisk (section 5)
+  "voice": {"style": "…"},              // the voice direction for this story (section 5); never a voiceName
   "thumbnail": {"text": "≤ 5 words", "kicker": "PLACE · YEAR", "src": "assetKey"},   // long-form only: a photo asset, text that makes people click without overstating; it is fact-checked
   "beats": [
     {
@@ -169,7 +176,7 @@ The same scene is laid out for both 9:16 and 16:9, so describe *what* to show, n
 - **A cue word must be the moment the visual belongs to**, not just any matching word: don't cue an "Oct 1968" item on an unrelated "fourteen".
 - **Don't caption photos you haven't seen.** Use neutral labels ("MS Münsterland, Hamburg 1975"), not guesses ("deck view").
 - **A modern photo shown during a historical claim** must say it is modern ("today", "modern satellite image").
-- **No extra fields** (`act`, `style`, voice provider). The pipeline ignores them; the voice is set in the channel config.
+- **No extra fields** (`act`, a top-level `style`, a voice provider or `voiceName`). The pipeline ignores them; the voice is Enzo, set in the channel config. Only `voice.style` is allowed (section 5).
 - **Long scripts** (over a Short's word range) set `"formats": ["wide"]`; Shorts are written separately.
 
 ### Long videos and their Shorts
@@ -216,6 +223,7 @@ Return **only** JSON, with no commentary. `facts` is required: an answer without
 
 - [ ] Word count is in range, and the first sentence is a hook in a pattern different from the last two episodes.
 - [ ] Every `at` word appears in that beat's `say`.
+- [ ] `voice.style` is written for this story, with no speed number or voice name.
 - [ ] Every `tts` is its `say` word for word plus `<angle>` voice tags, within the limits of section 5.
 - [ ] Every route `from`/`to`/`via` name matches a point `name` in the same beat.
 - [ ] Header lines ≤ 24 chars, stamp `main` ≤ 20 chars, ≤ 2 stamps.
