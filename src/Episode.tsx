@@ -54,7 +54,10 @@ const SceneSwitch: React.FC<{beat: Beat}> = ({beat}) => {
   }
 };
 
-/** foley: a sound on every cut, stamp, pin and ink route, plus whatever the beat asks for */
+/** a silent title card between chapters */
+const isChapter = (b: Beat) => b.scene.type === 'title' && !b.say.trim();
+
+/** foley: a sound on every chapter card, stamp, pin and ink route, plus whatever the beat asks for */
 export const sfxEvents = (props: EpisodeProps) => {
   const {episode, timings} = props;
   const wins = beatWindows(timings);
@@ -64,7 +67,7 @@ export const sfxEvents = (props: EpisodeProps) => {
     const words = timings.words.filter((w) => w.beat === i).map((w) => ({...w, a: w.a - w0, b: w.b - w0}));
     const at = makeAt(words);
     const dur = wins[i].end - w0;
-    if (i > 0) out.push({t: w0, type: b.scene.type === 'map' || b.scene.type === 'broll' ? 'whoosh' : 'paper'});
+    if (i > 0 && isChapter(b)) out.push({t: w0, type: 'whoosh'}); // ordinary cuts are silent: a sound marks something
     if (b.stamp) out.push({t: w0 + at(b.stamp.at, dur * 0.55), type: 'stamp'});
     if (b.scene.type === 'map') {
       const n = b.scene.points.length;

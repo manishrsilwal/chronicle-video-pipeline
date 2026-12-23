@@ -38,7 +38,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import {spawnSync} from 'node:child_process';
 import {
-  ROOT, buildTimings, channel, epDir, estimateWords, ffmpeg, fullScript, loadEnv, log, outDir, readEpisode, readJson, scriptWords, splitWords, toSrt, ttsMismatch, warn, wavDuration, wordCount, writeJson, alignWords, nrm, silences, snapToSilences,
+  CHAPTER_PAUSE, ROOT, buildTimings, channel, epDir, estimateWords, ffmpeg, fullScript, isSilent, loadEnv, log, openPauses, outDir, padWav, readEpisode, readJson, scriptWords, splitWords, toSrt, ttsMismatch, warn, wavDuration, wordCount, writeJson, alignWords, nrm, silences, snapToSilences,
   targetFor,
   toneOf,
   wpmOf,
@@ -379,7 +379,9 @@ const cmdAlign = async () => {
   if (estimate) {
     const dur = fs.existsSync(wav) ? wavDuration(wav) : (wordCount(ep) / wpmOf(ep)) * 60;
     if (!fs.existsSync(wav)) warn('no narration.wav yet: timings are estimated from the word count, for previews only');
-    writeJson(timingsPath, buildTimings(ep, estimateWords(ep, dur), dur, true));
+    const est = estimateWords(ep, dur);
+    const t = fs.existsSync(wav) ? {words: est, dur} : openPauses(ep, est, dur); // guessed times must never cut into a real recording
+    writeJson(timingsPath, buildTimings(ep, t.words, t.dur, true));
     return log('timings.json written (estimated)');
   }
   const {downloadWhisperModel, installWhisperCpp, transcribe} = await import('@remotion/install-whisper-cpp');
@@ -415,9 +417,12 @@ const cmdAlign = async () => {
       else (rec[rec.length - 1].text += txt), (rec[rec.length - 1].b = b);
     }
   const dur = wavDuration(wav);
-  const words = snapToSilences(alignWords(ep, rec, dur), silences(wav), dur);
+  const quiet = silences(wav);
+  const words = snapToSilences(alignWords(ep, rec, dur), quiet, dur);
   const matched = words.filter((w) => rec.some((r) => nrm(r.text) === nrm(w.w))).length;
-  writeJson(timingsPath, buildTimings(ep, words, dur, false));
+  const open = openPauses(ep, words, dur, quiet);
+  if (open.pauses.length) padWav(wav, open.pauses), log(`${open.pauses.length} chapter break(s) opened up in narration.wav`);
+  writeJson(timingsPath, buildTimings(ep, open.words, open.dur, false));
   log(`timings.json written: ${words.length} words, ${Math.round((matched / words.length) * 100)}% matched the recording exactly`);
   if (matched / words.length < 0.8) warn('low match rate: the recording may not follow the script (re-voice, or fix the script to match what was said)');
 };
@@ -431,7 +436,7 @@ const cmdCheck = (slugArg?: string) => {
   const v = EpisodeSchema.safeParse(ep);
   if (!v.success) v.error.issues.forEach((i) => err(`schema ${i.path.join('.')}: ${i.message}`));
   const n = wordCount(ep);
-  const secs = (n / wpmOf(ep)) * 60;
+  const secs = (n / wpmOf(ep)) * 60 + ep.beats.filter(isSilent).length * CHAPTER_PAUSE;
   log(`${ep.beats.length} beats, ${n} words ≈ ${secs.toFixed(0)} s at ${wpmOf(ep)} wpm (${toneOf(ep)} tone)`);
   const fm = ep.formats ?? ['short', 'wide'];
   const maxShort = targetFor('short', toneOf(ep)).maxWords;
@@ -440,6 +445,8 @@ const cmdCheck = (slugArg?: string) => {
     if (ttsMismatch(b)) err(`beat ${i + 1} (${b.id}): tts must be say word for word plus <tags>; it is not`);
     if (b.tts && /\[[^\]]*\]/.test(b.tts)) err(`beat ${i + 1} (${b.id}): tts uses [square] tags; this voice model wants <angle> tags ([…] marks speakers)`);
     const words = splitWords(b.say);
+    if (isSilent(b) && (i === 0 || i === ep.beats.length - 1)) err(`beat ${i + 1} (${b.id}): the first and last beats need narration`);
+    if (b.scene.type === 'title' && /^chapter\b/i.test(b.say)) warn(`beat ${i + 1} (${b.id}): the chapter card is read aloud; set "say": "" so it is a silent break`);
     const has = (q: string | number | undefined) => q === undefined || typeof q === 'number' || words.some((w) => nrm(w).startsWith(nrm(q.split('#')[0])));
     const refs: (string | number | undefined)[] = [b.stamp?.at, ...(b.sfx ?? []).map((s) => s.at)];
     const s = b.scene;

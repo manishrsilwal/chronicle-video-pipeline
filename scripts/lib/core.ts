@@ -48,13 +48,14 @@ export const splitWords = (say: string) => {
   const raw = say.replace(/\s+—\s+/g, '— ').replace(/\s+/g, ' ').trim().split(' ');
   const out: string[] = [];
   for (const w of raw) {
+    if (!w) continue; // a silent beat (chapter card) has no words
     if (!/[A-Za-z0-9]/.test(w) && out.length) out[out.length - 1] += w;
     else out.push(w);
   }
   return out;
 };
 export const scriptWords = (ep: Episode) => ep.beats.flatMap((b, i) => splitWords(b.say).map((w) => ({w, beat: i})));
-export const fullScript = (ep: Episode) => ep.beats.map((b) => b.say.trim()).join('\n\n');
+export const fullScript = (ep: Episode) => ep.beats.map((b) => b.say.trim()).filter(Boolean).join('\n\n');
 export const wordCount = (ep: Episode) => scriptWords(ep).length;
 /** `tts` is `say` plus <tags>: strip the tags and the words must be identical, or the voice reads `say` */
 export const untag = (s: string) => s.replace(/<[^<>]*>/g, ' ').replace(/\s+/g, ' ').trim();
@@ -82,8 +83,7 @@ export const wavFromPcm16 = (pcm: Buffer, rate = 24000, ch = 1) => {
   return Buffer.concat([h, pcm]);
 };
 
-/** duration of a PCM wav, read from its header */
-export const wavDuration = (p: string) => {
+const readWav = (p: string) => {
   const b = fs.readFileSync(p);
   let off = 12, rate = 0, block = 0;
   while (off < b.length - 8) {
@@ -92,10 +92,23 @@ export const wavDuration = (p: string) => {
       rate = b.readUInt32LE(off + 12);
       block = b.readUInt16LE(off + 20);
     }
-    if (id === 'data') return Math.min(size, b.length - off - 8) / (rate * block);
+    if (id === 'data') return {rate, block, data: b.subarray(off + 8, off + 8 + Math.min(size, b.length - off - 8))};
     off += 8 + size + (size % 2);
   }
   throw new Error('not a PCM wav: ' + p);
+};
+/** duration of a PCM wav, read from its header */
+export const wavDuration = (p: string) => {
+  const {rate, block, data} = readWav(p);
+  return data.length / (rate * block);
+};
+/** put silence into a 16-bit wav: `add` seconds at each `at` (seconds in the file as it is now, in order) */
+export const padWav = (p: string, pauses: {at: number; add: number}[]) => {
+  const {rate, block, data} = readWav(p);
+  const byte = (s: number) => Math.round(s * rate) * block;
+  const cuts = [0, ...pauses.map((x) => byte(x.at)), data.length];
+  const pcm = cuts.slice(1).flatMap((end, i) => [data.subarray(cuts[i], end), Buffer.alloc(pauses[i] ? byte(pauses[i].add) : 0)]);
+  fs.writeFileSync(p, wavFromPcm16(Buffer.concat(pcm), rate, block / 2));
 };
 
 /* ---------------- timings ---------------- */
@@ -168,6 +181,16 @@ export const silences = (wav: string, noiseDb = -40, minDur = 0.2) => {
     if (m[1] === 'start') start = +m[2];
     else if (start !== null) out.push([start, +m[2]]), (start = null);
   }
+  return joinPauses(out);
+};
+/** a click or breath inside a pause splits it in two; no word is that short, so it is one pause */
+export const joinPauses = (sil: [number, number][], maxClick = 0.1) => {
+  const out: [number, number][] = [];
+  for (const [a, b] of sil) {
+    const last = out.at(-1);
+    if (last && a - last[1] < maxClick) last[1] = b;
+    else out.push([a, b]);
+  }
   return out;
 };
 
@@ -177,6 +200,11 @@ export const snapToSilences = (words: Word[], sil: [number, number][], dur: numb
   for (const x of w) {
     const s = sil.find(([a, b]) => x.a >= a - 0.02 && x.a < b);
     if (s) x.a = s[1];
+  }
+  // a line's first word timed on the tail of the line before it: it really starts after the pause between them
+  for (let i = 1; i < w.length - 1; i++) {
+    const p = w[i].beat !== w[i - 1].beat && !sil.some(([, b]) => Math.abs(b - w[i].a) < 0.1) && sil.find(([a, b]) => a > w[i].a && a < w[i].a + 0.5 && b - a > 0.35 && w[i + 1].a > b - 0.05);
+    if (p) w[i].a = p[1];
   }
   // the first word after a pause starts when the pause ends
   for (let i = 1; i < w.length; i++) {
@@ -216,11 +244,43 @@ export const captionGroups = (words: Word[], maxChars = 17): CaptionGroup[] => {
   return out;
 };
 
+/** a chapter card is silent (say: ""): the pause between the lines around it, long enough to read the card and let the music breathe */
+export const CHAPTER_PAUSE = 3.4;
+export const isSilent = (b: {say: string}) => !splitWords(b.say).length;
+/** widen the recording's own pause at every silent beat to CHAPTER_PAUSE; later words move along. A second run finds the pause there and adds nothing */
+export const openPauses = (ep: Episode, words: Word[], dur: number, sil: [number, number][] = []) => {
+  const out = words.map((w) => ({...w}));
+  const pauses: {at: number; add: number}[] = [];
+  let shift = 0;
+  ep.beats.forEach((b, i) => {
+    const j = isSilent(b) ? out.findIndex((w) => w.beat > i) : -1;
+    if (j < 1) return;
+    // trust the recording's silence over word times, which whisper can put on the wrong side of a long pause
+    const len = ([a, b]: [number, number]) => b - a, gap = ([a, b]: [number, number]) => Math.min(Math.abs(a - out[j].a), Math.abs(b - out[j].a));
+    const within = (n: number) => sil.map(([a, b]): [number, number] => [a + shift, b + shift]).filter(([a, b]) => a > (out[j - n]?.a ?? -1) && b < (out[j + n]?.a ?? Infinity) + 0.05);
+    // a break opened by an earlier run is longer than any pause in speech, so look for it a few words either way
+    const opened = within(4).filter((x) => len(x) > CHAPTER_PAUSE - 0.4).sort((x, y) => gap(x) - gap(y))[0];
+    const real = opened ?? within(1).sort((x, y) => len(y) - len(x))[0];
+    if (real) {
+      for (let k = j - 1, end = real[0]; k >= 0 && out[k].b > end; end = out[k].a, k--) (out[k].b = +end.toFixed(3)), (out[k].a = +Math.min(out[k].a, end - 0.05).toFixed(3));
+      for (let k = j, at = real[1]; k < out.length && out[k].a < at; at = out[k].a + 0.04, k++) (out[k].a = +at.toFixed(3)), (out[k].b = +Math.max(out[k].b, at + 0.05).toFixed(3));
+      out[j - 1].b = +real[0].toFixed(3), out[j].a = +real[1].toFixed(3);
+    }
+    const from = out[j - 1].b, to = out[j].a, add = CHAPTER_PAUSE - (to - from);
+    if (add < 0.05) return;
+    pauses.push({at: (from + to) / 2 - shift, add});
+    shift += add;
+    for (const w of out.slice(j)) (w.a = +(w.a + add).toFixed(3)), (w.b = +(w.b + add).toFixed(3));
+  });
+  return {words: out, dur: dur + shift, pauses};
+};
+
 export const buildTimings = (ep: Episode, words: Word[], dur: number, estimated: boolean): Timings => ({
   dur: +dur.toFixed(3),
   words,
   beats: ep.beats.map((_, i) => {
     const ws = words.filter((w) => w.beat === i);
+    if (!ws.length) return {start: +((words.filter((w) => w.beat < i).at(-1)?.b ?? 0) + 0.5).toFixed(3), end: words.find((w) => w.beat > i)?.a ?? dur};
     return {start: ws[0]?.a ?? 0, end: ws[ws.length - 1]?.b ?? 0};
   }),
   captions: captionGroups(words),

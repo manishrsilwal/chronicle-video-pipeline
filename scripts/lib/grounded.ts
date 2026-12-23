@@ -192,7 +192,7 @@ export const cutsOf = (orig: Episode, cut: Episode): string[] | string => {
       if (!isSubsequence(words(after), words(before))) return `beat "${o.id}" ${field}: words added, swapped or reordered ("${before}" → "${after ?? ''}")`;
       out.push(`beat "${o.id}" ${field}: "${before}" → ${after ? `"${after}"` : '(removed)'}`);
     }
-    if (!words(c.say).length) return `beat "${o.id}": no narration left`;
+    if (words(o.say).length && !words(c.say).length) return `beat "${o.id}": no narration left`;
   }
   return out;
 };

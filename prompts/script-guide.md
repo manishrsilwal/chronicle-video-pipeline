@@ -18,7 +18,7 @@ You are writing `episode.json` for the history channel named in `config/channel.
 
 - Set `"tone"`: `grave` (deaths, disasters; slow, measured), `neutral` (most stories) or `brisk` (odd or light stories, no deaths at their centre). The voice stays Enzo; the tone sets the delivery and pace (`config/channel.json` gemini.tones).
 - Short: 95–115 spoken words if grave, 120–146 if neutral, 135–164 if brisk (≈ 50–60 s). 5–8 beats; a beat is one idea, 1–2 sentences, 4–12 s.
-- Long-form: 900–1,500 words, 30–60 beats. Use `title` beats as chapter cards.
+- Long-form: 900–1,500 words, 30–60 beats. Use `title` beats as chapter cards, with empty narration: `{"id": "ch2", "say": "", "scene": {"type": "title", "kicker": "Chapter 2", "title": "The first convoy"}}`. **Never have the narrator read a chapter number or name.** The card is a silent break of about three seconds while the music lifts; the pipeline opens the pause in the recording. The next line starts the new scene and doesn't repeat the title.
 - Write for the ear: short sentences, numbers as they are said. Avoid parentheses, abbreviations and symbols in `say` (write "metres", not "m").
 
 ## Voice direction
@@ -55,7 +55,7 @@ Add voice tags so the read sounds like a person telling the story, not a list be
 - `header`: 1–2 UPPER-CASE lines, ≤ 24 characters each. First line usually a date + colon.
 - `stamp` (optional, at most 2 per Short): `{ "top": "RESULT:", "main": "EMPTY-HANDED", "at": "empty" }`, main ≤ 20 chars.
 - `at` fields name a **word spoken in that beat** ("tokyo", or "tokyo#2" for the second one). The visual lands on that word. A number means seconds from the beat start.
-- `sfx` (optional): `[{ "type": "stamp|tick|paper|whoosh|glass|scratch|switch", "at": "word" }]`. Cuts, stamps, pins and routes already get sounds.
+- `sfx` (optional): `[{ "type": "stamp|tick|paper|whoosh|glass|scratch|switch", "at": "word" }]`. Chapter cards, stamps, pins, routes, bars and counts already get sounds. Ordinary cuts are silent on purpose: add a sound only where it marks something.
 
 ## Scenes
 
@@ -71,7 +71,7 @@ Add voice tags so the read sounds like a person telling the story, not a list be
 | `quote` | a real, sourced quotation (≤ 25 words) | `text, who, when?, at?` — the narrator reads the quote aloud, word for word, inside `say`; put `at` on the quote's first word, so it appears as it is spoken |
 | `broll` | video clips (archive film, Veo) | `src, ai?: true for AI footage, start?, label?` |
 | `broll` (reconstruction) | a moment with no footage or photo: a drawn map or diagram, labelled RECONSTRUCTION | `src` = an asset with `recon: {labels: [...]}`, one beat per asset; every on-screen word must be one of its labels |
-| `title` | chapter card / final line | `kicker?, title` |
+| `title` | silent chapter card (`"say": ""`) / final line | `kicker?, title` |
 
 Map notes: coordinates in decimal degrees. A map beat must not cross the 180° meridian. For points closer than ~1° apart, set `span` (e.g. `[14, 4]`) and `center` so they don't overlap. Use `kind: "target"` (red) for the place the story is about.
 

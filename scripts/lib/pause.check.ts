@@ -1,0 +1,47 @@
+// self-check for silent chapter cards: npx tsx scripts/lib/pause.check.ts
+import assert from 'node:assert';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import {CHAPTER_PAUSE, buildTimings, estimateWords, fullScript, joinPauses, openPauses, padWav, scriptWords, snapToSilences, wavDuration, wavFromPcm16} from './core';
+import {EpisodeSchema} from './schema';
+const scene = {type: 'title', title: 'x'};
+const ep: any = {slug: 's', title: 't', sources: ['s'], beats: [{id: 'a', say: 'One line here.', scene}, {id: 'c1', say: '', scene}, {id: 'b', say: 'Two lines here.', scene}, {id: 'c2', say: '', scene}, {id: 'd', say: 'The end.', scene}]};
+assert.equal(scriptWords(ep).length, 8); // a silent beat adds no empty word
+assert.equal(fullScript(ep), 'One line here.\n\nTwo lines here.\n\nThe end.');
+assert.ok(EpisodeSchema.safeParse(ep).success);
+assert.ok(!EpisodeSchema.safeParse({...ep, beats: [ep.beats[0], {id: 'q', say: '', scene: {type: 'quote', text: 'x', who: 'y'}}]}).success); // only a title may be silent
+const words = estimateWords(ep, 6);
+const o = openPauses(ep, words, 6);
+assert.equal(o.pauses.length, 2);
+for (const [p, n] of [[2, 3], [5, 6]]) assert.ok(Math.abs(o.words[n].a - o.words[p].b - CHAPTER_PAUSE) < 0.01);
+o.pauses.forEach((x, i) => assert.ok(x.at > words[[2, 5][i]].b && x.at < words[[3, 6][i]].a)); // the silence goes in between the lines, in the original file's time
+assert.equal(openPauses(ep, o.words, o.dur).pauses.length, 0); // aligning again adds nothing
+// whisper timed the next line's first word before the pause: the silence decides, so nothing is added
+const slip = o.words.map((w, i) => (i === 3 ? {...w, a: o.words[2].b + 0.02, b: o.words[2].b + 0.1} : w));
+const fixed = openPauses(ep, slip, o.dur, [[o.words[2].b, o.words[3].a], [o.words[5].b, o.words[6].a]]);
+assert.equal(fixed.pauses.length, 0);
+assert.ok(Math.abs(fixed.words[3].a - o.words[3].a) < 0.01);
+// …or the last word of the line before it after the pause
+const late = o.words.map((w, i) => (i === 2 ? {...w, a: o.words[3].a - 0.01, b: o.words[3].a + 0.05} : w));
+const held = openPauses(ep, late, o.dur, [[o.words[2].b, o.words[3].a], [o.words[5].b, o.words[6].a]]);
+assert.equal(held.pauses.length, 0);
+assert.ok(held.words[2].b <= o.words[2].b + 0.001 && held.words[2].a > held.words[1].a);
+const t = buildTimings(ep, o.words, o.dur, false);
+assert.ok(t.beats[1].start > t.beats[0].end && t.beats[1].end === t.beats[2].start && t.beats[1].end - t.beats[1].start > 2.8);
+const wav = path.join(os.tmpdir(), `pause-check-${process.pid}.wav`);
+fs.writeFileSync(wav, wavFromPcm16(Buffer.alloc(6 * 48000 * 2, 1), 48000));
+padWav(wav, o.pauses);
+assert.ok(Math.abs(wavDuration(wav) - o.dur) < 0.001);
+const s = fs.readFileSync(wav), at = 44 + Math.round((o.pauses[0].at + 1) * 48000) * 2;
+assert.equal(s.readInt16LE(at), 0); // silent inside the pause
+assert.notEqual(s.readInt16LE(44), 0);
+fs.unlinkSync(wav);
+// a line starts where its speech starts, not at the start of the pause before it (real cases from the Tanker War)
+const W = (w: string, beat: number, a: number) => ({w, beat, a, b: a + 0.2});
+const click = joinPauses([[1.08, 1.457], [1.474, 2.276]]);
+assert.deepEqual(click, [[1.08, 2.276]]);
+assert.equal(snapToSilences([W('flag.', 0, 0.87), W('The', 1, 1.46), W('plan', 1, 2.28)], click, 4)[1].a, 2.276);
+assert.equal(snapToSilences([W('you.', 0, 2.96), W('Joshan', 1, 3.0), W('fired', 1, 4.09)], [[1.46, 2.02], [3.03, 4.09]], 6)[1].a, 4.09);
+assert.equal(snapToSilences([W('done.', 0, 0.5), W('Then', 1, 1.5), W('Iraq', 1, 2.3)], [[0.8, 1.5], [1.8, 2.3]], 4)[1].a, 1.5); // a short first word before its own pause stays put
+console.log('silent chapter checks pass');

@@ -21,7 +21,7 @@ topic.md (human brief + research)
 **Added automatically — do not write these yourself:**
 - Word-by-word captions on screen (from the narration). Never put the narration in headers or labels.
 - The {{handle}} badge, the dark "archive light table" background, grain, {{endCard}} and credits.
-- Sound effects on every cut, pin, route, stamp, bar and count. Original music under the voice.
+- Sound effects on every chapter card, pin, route, stamp, bar and count. Ordinary cuts are silent. Original music under the voice.
 - The video description (built from `title`, `hook`, `sources` and image credits).
 
 **What you control:** the words spoken (`say`), what is on screen for each beat (`scene`), the small amber header (`header`), an optional red stamp (`stamp`), the exact spoken word each visual lands on (`at`), the sources, and which images or AI clips are used.
@@ -80,7 +80,7 @@ If people died in the moment you tell, the tone is `grave`. A faster tone fits m
 | Format | Spoken words | Beats | Each beat |
 |---|---|---|---|
 | Short (default) | by tone, see "Your task" (≈ 50–60 s) | 5–8 | 1–2 sentences, 4–12 s |
-| Long-form | 900–1,500 (≈ 7–12 min) | 30–60 | 1–3 sentences; `title` beats as chapter cards |
+| Long-form | 900–1,500 (≈ 7–12 min) | 30–60 | 1–3 sentences; `title` beats as silent chapter cards |
 
 Write for the ear:
 - Short sentences.
@@ -125,7 +125,7 @@ Add voice tags so the read sounds like a person telling the story, not a list be
       "header": ["MAY 29, 1953:", "11:30 A.M."],   // optional; 1–2 lines, UPPER CASE, ≤ 24 chars each
       "scene": { "type": "…", … },                 // see section 7
       "stamp": { "top": "RESULT:", "main": "EMPTY-HANDED", "at": "empty" },  // optional; main ≤ 20 chars; ≤ 2 per Short
-      "sfx": [{ "type": "stamp", "at": "word" }]   // optional extra sounds: tick|paper|whoosh|stamp|glass|scratch|switch
+      "sfx": [{ "type": "stamp", "at": "word" }]   // optional, only where a sound marks something: tick|paper|whoosh|stamp|glass|scratch|switch
     }
   ],
   "sources": ["Author (Year). Title. Publisher.", "Institution, 'Page title' (domain)"],
@@ -153,7 +153,7 @@ The same scene is laid out for both 9:16 and 16:9, so describe *what* to show, n
 | `versus` | either/or, claim vs fact, two people | `title?`, `left: {lines, foot?}`, `right: {lines, foot?}`, `at?` (when the right card appears) | ≤ 3 lines of ≤ 12 chars each |
 | `quote` | a real, sourced quotation | `text`, `who`, `when?`, `at?` | ≤ 25 words. The narrator reads the quote aloud, word for word, inside `say` (never stop at "…he answered:" and leave it silent); put `at` on the quote's first word, so it appears as it is spoken |
 | `broll` | a video clip (archive film or AI) | `src` (asset key), `ai?`, `start?` (seconds into clip), `label?` | AI clips need `"ai": true` |
-| `title` | chapter card or final line | `kicker?`, `title` | title ≤ 20 chars |
+| `title` | silent chapter card (`"say": ""`) or final line | `kicker?`, `title` | title ≤ 20 chars |
 
 **Map notes:**
 - `kind: "target"` (red) marks the place the story is about, and `"quiet"` (grey) marks context.
@@ -180,7 +180,7 @@ The same scene is laid out for both 9:16 and 16:9, so describe *what* to show, n
 - **Long scripts** (over a Short's word range) set `"formats": ["wide"]`; Shorts are written separately.
 
 ### Long videos and their Shorts
-- A long video (10–15 min, 1,250–1,900 words) needs `title` beats as chapter cards. Each becomes a YouTube chapter, so give 4–8 of them, at least 1 minute apart, with short plain names ("A floating town").
+- A long video (10–15 min, 1,250–1,900 words) needs `title` beats as chapter cards. Each becomes a YouTube chapter, so give 4–8 of them, at least 1 minute apart, with short plain names ("A floating town"). **The narrator never reads a chapter number or name:** the card is silent, a break of about three seconds between chapters, so its `say` is an empty string: `{"id": "ch2", "say": "", "scene": {"type": "title", "kicker": "Chapter 2", "title": "The first convoy"}}`. It is the only kind of beat without narration, and never the first or last. The next line starts the new scene and doesn't repeat the title.
 - Shorts cut from a long video stand alone: one complete moment with its own payoff, never a trailer. Only the last line points to the long video ("The full story … is on the channel."). They set `"longForm": {"slug": …, "title": …}` and use only facts already in the long video's fact sheet.
 
 ## 8. Images and AI footage

@@ -38,13 +38,13 @@ export const EpisodeSchema = z.object({
     .array(
       z.object({
         id: z.string(),
-        say: z.string().min(2),
+        say: z.string(),
         tts: z.string().optional(),
         header: z.union([z.tuple([z.string()]), z.tuple([z.string(), z.string()])]).optional(),
         scene,
         stamp: z.object({top: z.string(), main: z.string(), at, pos: z.enum(['bottom', 'left', 'right', 'top']).optional()}).optional(),
         sfx: z.array(z.object({type: z.enum(['tick', 'paper', 'whoosh', 'stamp', 'glass', 'switch', 'scratch']), at})).optional(),
-      }),
+      }).refine((b) => b.say.trim().length > 1 || b.scene.type === 'title', 'every beat needs narration in "say"; only a chapter card (title scene) may be silent'),
     )
     .min(2),
   sources: z.array(z.string()).min(1),

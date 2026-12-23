@@ -33,6 +33,7 @@ export type SfxName = 'tick' | 'paper' | 'whoosh' | 'stamp' | 'glass' | 'switch'
 export type Beat = {
   id: string;
   /** the narration for this beat, exactly as it should be spoken */
+  /** empty only on a chapter card (title scene): a silent break */
   say: string;
   /** optional: `say` word for word plus inline voice tags such as <short pause>, sent to the TTS instead of `say` */
   tts?: string;

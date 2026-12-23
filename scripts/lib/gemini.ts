@@ -301,6 +301,7 @@ const chunks = (ep: Episode, maxChars = 1800) => {
   for (const b of ep.beats) {
     if (ttsMismatch(b)) warn(`beat "${b.id}": tts is not say word for word; reading say`);
     const s = spokenText(b).trim();
+    if (!s) continue; // silent chapter card
     if (cur && cur.length + s.length > maxChars) out.push(cur), (cur = '');
     cur += (cur ? '\n\n' : '') + s;
   }
