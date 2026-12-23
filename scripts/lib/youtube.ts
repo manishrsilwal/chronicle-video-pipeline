@@ -151,10 +151,10 @@ export const updateDescription = async (videoId: string, title: string, descript
 /** make public now, or schedule (publishAt needs the video to stay private until then) */
 export const publish = async (videoId: string, at?: string) => {
   const status = at ? {privacyStatus: 'private', publishAt: new Date(at).toISOString(), selfDeclaredMadeForKids: false} : {privacyStatus: 'public', selfDeclaredMadeForKids: false};
-  // keep the synthetic-media declaration as uploaded
+  // the update resets every status field it doesn't name: keep embedding, like counts and the synthetic-media declaration as uploaded
   const cur = await yt('GET', `https://www.googleapis.com/youtube/v3/videos?part=status&id=${videoId}`);
-  const synthetic = cur.items?.[0]?.status?.containsSyntheticMedia ?? false;
-  return yt('PUT', 'https://www.googleapis.com/youtube/v3/videos?part=status', {id: videoId, status: {...status, containsSyntheticMedia: synthetic}});
+  const {containsSyntheticMedia = false, embeddable = true, publicStatsViewable = true} = cur.items?.[0]?.status ?? {};
+  return yt('PUT', 'https://www.googleapis.com/youtube/v3/videos?part=status', {id: videoId, status: {...status, containsSyntheticMedia, embeddable, publicStatsViewable}});
 };
 
 /** custom thumbnails need a verified channel (phone check in YouTube Studio) */
