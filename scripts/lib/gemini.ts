@@ -1,7 +1,8 @@
 import fs from 'node:fs';
 import crypto from 'node:crypto';
+import https from 'node:https';
 import path from 'node:path';
-import {ROOT, channel, ffmpeg, log, readPrompt, spokenText, toneCfg, ttsMismatch, toneOf, wavFromPcm16, warn, wordsByTone} from './core';
+import {ROOT, channel, ffmpeg, log, narrationText, readPrompt, stoppedEarly, toneCfg, ttsMismatch, toneOf, wavFromPcm16, warn, wordCount, wordsByTone} from './core';
 import type {Episode} from '../../src/types';
 
 const WAITS = [5, 15, 30, 60, 120, 180];
@@ -39,9 +40,17 @@ const pace = async () => {
 
 const api = async (method: 'GET' | 'POST', pathQs: string, body?: unknown) => {
   if (method === 'POST') await pace();
-  const r = await fetch(API + pathQs, {method, headers: {'x-goog-api-key': key(), 'Content-Type': 'application/json'}, body: body ? JSON.stringify(body) : undefined});
-  const text = await r.text();
-  if (!r.ok) {
+  // node:https, not fetch: fetch gives up after 5 minutes without an answer, and a long narration can take longer
+  const r = await new Promise<{status: number; text: string}>((ok, no) => {
+    const q = https.request(API + pathQs, {method, timeout: 20 * 60e3, headers: {'x-goog-api-key': key(), 'Content-Type': 'application/json'}}, (res) => {
+      const got: Buffer[] = [];
+      res.on('data', (d) => got.push(d)).on('end', () => ok({status: res.statusCode ?? 0, text: Buffer.concat(got).toString('utf8')})).on('error', no);
+    });
+    q.on('error', no).on('timeout', () => q.destroy(new Error('no answer from Gemini in 20 minutes')));
+    q.end(body ? JSON.stringify(body) : undefined);
+  });
+  const text = r.text;
+  if (r.status < 200 || r.status > 299) {
     if (r.status === 429 && (body as any)?.tools?.some((t: any) => t.type === 'google_search'))
       throw new Error(`429 on a Google Search call. The free tier has no Search grounding: set "research": {"mode": "sources"} in config/channel.json, or turn on billing. ${text.slice(0, 300)}`);
     throw new Error(`${r.status} ${text.slice(0, 600)}`);
@@ -294,21 +303,6 @@ const audioFrom = (j: any): string | undefined => {
   return items.length ? items[items.length - 1].data : j.output_audio?.data;
 };
 
-/** group beats into chunks the TTS model reads comfortably; a Short is usually one chunk, which keeps the read consistent */
-const chunks = (ep: Episode, maxChars = 1800) => {
-  const out: string[] = [];
-  let cur = '';
-  for (const b of ep.beats) {
-    if (ttsMismatch(b)) warn(`beat "${b.id}": tts is not say word for word; reading say`);
-    const s = spokenText(b).trim();
-    if (!s) continue; // silent chapter card
-    if (cur && cur.length + s.length > maxChars) out.push(cur), (cur = '');
-    cur += (cur ? '\n\n' : '') + s;
-  }
-  if (cur) out.push(cur);
-  return out;
-};
-
 const ttsOnce = async (model: string, voice: string, style: string, text: string) => {
   const base = {model, response_format: {type: 'audio', mime_type: 'audio/wav', sample_rate: 24000}, generation_config: {speech_config: [{voice}]}};
   try {
@@ -326,19 +320,17 @@ export const synthesize = async (ep: Episode, outWav: string) => {
   const voice = await resolveVoice(ep.voice?.voiceName ?? channel.gemini.voiceName);
   const tone = toneCfg(toneOf(ep));
   const style = ep.voice?.style ?? tone.style;
-  const parts = chunks(ep);
-  const pcm: Buffer[] = [];
-  const gap = Buffer.alloc(Math.round(24000 * (tone.gapS ?? 0.35)) * 2);
-  for (const [i, text] of parts.entries()) {
-    log(`voice ${i + 1}/${parts.length} (${model}, ${voice})…`);
-    const j = await retry('tts', () => ttsOnce(model, voice, style, text));
-    const data = audioFrom(j);
-    if (!data) throw new Error('TTS returned no audio: ' + JSON.stringify(j).slice(0, 400));
-    if (i) pcm.push(gap);
-    pcm.push(pcmOf(Buffer.from(data, 'base64')));
-  }
+  for (const b of ep.beats) if (ttsMismatch(b)) warn(`beat "${b.id}": tts is not say word for word; reading say`);
+  // one request for the whole narration: separate parts change tone and volume where they meet
+  log(`voice, in one piece (${model}, ${voice})… a long video takes several minutes`);
+  const j = await retry('tts', () => ttsOnce(model, voice, style, narrationText(ep)));
+  const data = audioFrom(j);
+  if (!data) throw new Error('TTS returned no audio: ' + JSON.stringify(j).slice(0, 400));
+  const pcm = pcmOf(Buffer.from(data, 'base64'));
   const raw = outWav.replace(/\.wav$/, '.raw.wav');
-  fs.writeFileSync(raw, wavFromPcm16(Buffer.concat(pcm), 24000));
+  fs.writeFileSync(raw, wavFromPcm16(pcm, 24000));
+  const secs = pcm.length / 2 / 24000;
+  if (stoppedEarly(wordCount(ep), tone.wpm, secs)) throw new Error(`the voice stopped early: ${secs.toFixed(0)} s for ${wordCount(ep)} words (kept as ${path.basename(raw)}; narration.wav is unchanged). Run it again, or shorten the script`);
   normalizeVoice(raw, outWav);
 };
 

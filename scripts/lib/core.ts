@@ -62,6 +62,10 @@ export const wordCount = (ep: Episode) => scriptWords(ep).length;
 export const untag = (s: string) => s.replace(/<[^<>]*>/g, ' ').replace(/\s+/g, ' ').trim();
 export const ttsMismatch = (b: {say: string; tts?: string}) => b.tts !== undefined && splitWords(untag(b.tts)).join(' ') !== splitWords(b.say).join(' ');
 export const spokenText = (b: {say: string; tts?: string}) => (b.tts && !ttsMismatch(b) ? b.tts : b.say);
+/** the whole narration in one piece, tags included: what the voice reads in one go, for a Short and a long video alike */
+export const narrationText = (ep: Episode) => ep.beats.map((b) => spokenText(b).trim()).filter(Boolean).join('\n\n');
+/** a recording much shorter than the script means the voice stopped before the end */
+export const stoppedEarly = (words: number, wpm: number, seconds: number) => seconds < (words / wpm) * 60 * 0.7;
 export const nrm = (s: string) => s.toLowerCase().normalize('NFKD').replace(/[^a-z0-9]/g, '');
 
 /* ---------------- wav ---------------- */
@@ -327,7 +331,7 @@ export const toSrt = (t: Timings, ep?: Episode) => {
 /* ---------------- tone: how fast and how gravely the narrator reads (config gemini.tones) ---------------- */
 export const TONES = ['grave', 'neutral', 'brisk'] as const;
 export type Tone = (typeof TONES)[number];
-type ToneCfg = {style: string; wpm: number; gapS?: number};
+type ToneCfg = {style: string; wpm: number};
 export const toneOf = (ep?: {tone?: Tone}): Tone => ep?.tone ?? channel.gemini.defaultTone ?? 'neutral';
 export const toneCfg = (tone: Tone): ToneCfg => channel.gemini.tones?.[tone] ?? {style: channel.gemini.voiceStyle, wpm: channel.wpm};
 /** words per minute the episode will be read at, for length estimates */

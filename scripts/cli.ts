@@ -24,6 +24,7 @@
  *   npm run images -- <slug>                     download every Commons image in episode.assets, log credits
  *   npm run images -- --search "query"           find Commons files you can use
  *   npm run voice  -- <slug> [--file x.wav]      Gemini TTS -> narration.wav (or import an AI Studio / own recording)
+ *   npm run voice  -- <slug> --script            only write NARRATION.md: the whole tagged narration in one block
  *   npm run voices -- [search]                   list Gemini voices (prebuilt + library), e.g. npm run voices -- Enzo
  *   npm run align  -- <slug> [--estimate]        word timings with whisper.cpp (first run downloads it)
  *   npm run check  -- <slug>                     lint the episode before rendering
@@ -38,7 +39,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import {spawnSync} from 'node:child_process';
 import {
-  ROOT, buildTimings, channel, epDir, estimateWords, ffmpeg, fullScript, isSilent, loadEnv, log, openPauses, outDir, padWav, pauseOf, readEpisode, readJson, scriptWords, splitWords, toSrt, ttsMismatch, warn, wavDuration, wordCount, writeJson, alignWords, nrm, silences, snapToSilences,
+  ROOT, buildTimings, channel, epDir, estimateWords, ffmpeg, isSilent, loadEnv, log, narrationText, toneCfg, openPauses, outDir, padWav, pauseOf, readEpisode, readJson, scriptWords, splitWords, toSrt, ttsMismatch, warn, wavDuration, wordCount, writeJson, alignWords, nrm, silences, snapToSilences,
   targetFor,
   toneOf,
   wpmOf,
@@ -381,8 +382,10 @@ const cmdVoice = async () => {
     log(`importing ${file}`);
     normalizeVoice(path.resolve(file), out);
   } else {
+    // the exact text the voice gets, tags included, in one block that can also be pasted into AI Studio
+    fs.writeFileSync(P(slug, 'NARRATION.md'), `# ${ep.title}: narration\n\n${wordCount(ep)} words · voice ${ep.voice?.voiceName ?? channel.gemini.voiceName} · ${toneOf(ep)}\n\n**Style**\n\n\`\`\`\n${ep.voice?.style ?? toneCfg(toneOf(ep)).style}\n\`\`\`\n\n**Narration**\n\n\`\`\`\n${narrationText(ep)}\n\`\`\`\n`);
+    if (flags.has('--script')) return log('→ NARRATION.md');
     if (fs.existsSync(out) && !flags.has('--force')) return log('narration.wav exists (use --force to regenerate)');
-    fs.writeFileSync(P(slug, 'script.txt'), fullScript(ep) + '\n');
     await synthesize(ep, out);
   }
   log(`narration.wav: ${wavDuration(out).toFixed(1)} s. Listen to it, then: npm run align -- ${slug}`);

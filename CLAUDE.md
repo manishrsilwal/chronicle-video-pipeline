@@ -25,6 +25,7 @@ This folder turns a researched topic into a finished history video, rendered as 
 - Never invent quotes, dialogue or numbers. If a fact can't be sourced, cut it.
 - Never use NC/ND-licensed or news-agency images. Never generate realistic AI images of real people.
 - AI footage must be flagged `"ai": true` (it gets an on-screen label and an upload reminder).
+- **One narration, one audio file, for long videos too.** Write the whole narration as one script with its voice tags (`tts` on the beats), then voice it yourself: `npm run voice -- <slug>` writes it to `NARRATION.md` as a single block and reads it in one Gemini TTS request into one `narration.wav`. Never split it into parts, and don't ask the user to record it. If the voice stops early, run it again.
 - If narration text changes after voicing, the voice must be regenerated and re-aligned; visual-only edits just need a re-render.
 - Keep text inside the safe zone: header lines ≤ 24 chars, stamp ≤ 20 chars, dossier facts short.
 - New scene types go in `src/scenes`, get a case in `src/Episode.tsx` `SceneSwitch`, a type in `src/types.ts`, a schema entry in `scripts/lib/schema.ts` and a row in the script guide.

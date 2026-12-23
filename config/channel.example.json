@@ -15,18 +15,15 @@
     "tones": {
       "grave": {
         "style": "Read this as a calm, grave documentary narrator. Measured pace, clear diction, a slight pause before numbers and names, no hype, no sing-song. Neutral international English.",
-        "wpm": 109,
-        "gapS": 0.35
+        "wpm": 109
       },
       "neutral": {
         "style": "Read this as a clear, engaged documentary narrator. Natural conversational pace with a steady rhythm, short pauses only at full stops, no hype, no sing-song. Neutral international English.",
-        "wpm": 138,
-        "gapS": 0.25
+        "wpm": 138
       },
       "brisk": {
         "style": "Read this as an energetic, curious storyteller sharing a surprising discovery. Quick, upbeat pace that keeps moving: run phrases together, barely pause between sentences, a lift of amusement on the surprising details. Never rushed or mumbled, no hype, no sing-song. Neutral international English.",
-        "wpm": 155,
-        "gapS": 0.2
+        "wpm": 155
       }
     },
     "textModel": "gemini-3.8-flash",

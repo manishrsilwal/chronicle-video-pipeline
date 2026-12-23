@@ -93,6 +93,8 @@ Write for the ear:
 
 Give the voice a direction written for this story in `"voice": {"style": "…"}` (it replaces the tone's default). Three parts, two or three sentences: the tone's delivery and pace in plain words, one picture from the story's own world for the voice to sit in, and "no hype, no sing-song". Example for a 1904 police-records story: "Gritty, understated documentary narrator. Calm, slightly dry and crisp, like pulling dusty Victorian charge books off a police shelf. Brisk conversational pace, no hype, no sing-song." Don't name a speed in numbers, a person to imitate, an accent, or a voice: the voice is always Enzo and the pace comes from the tone.
 
+One narration, read in one go: the pipeline joins every beat's `tts` (or `say`) into a single script and voices it in one request, for long videos too. So write it as one continuous story: the end of a beat must lead into the next, also across a silent chapter card. Never prepare it in parts.
+
 Rhythm comes from the writing first, tags second: a dash before a turn, a short question the next sentence answers ("Stephen McNickle? He broke into a draper's shop…"), a three-word sentence after a long one.
 
 ### Voice tags
