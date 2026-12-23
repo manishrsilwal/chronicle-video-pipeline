@@ -23,7 +23,7 @@ const scene = z.discriminatedUnion('type', [
   z.object({type: z.literal('quote'), text: z.string(), who: z.string(), when: z.string().optional(), at}),
   z.object({type: z.literal('versus'), title: z.string().optional(), left: z.object({lines: z.array(z.string()), foot: z.string().optional()}), right: z.object({lines: z.array(z.string()), foot: z.string().optional()}), at}),
   z.object({type: z.literal('timeline'), items: z.array(z.object({year: z.string(), label: z.string(), at})).min(1)}),
-  z.object({type: z.literal('broll'), src: z.string(), ai: z.boolean().optional(), start: z.number().optional(), label: z.string().optional()}),
+  z.object({type: z.literal('broll'), src: z.string(), ai: z.boolean().optional(), start: z.number().optional(), label: z.string().optional(), hold: z.number().min(2).max(20).optional(), heard: z.array(z.object({from: z.number(), to: z.number(), text: z.string()})).optional()}),
   z.object({type: z.literal('title'), kicker: z.string().optional(), title: z.string()}),
 ]);
 
@@ -44,7 +44,8 @@ export const EpisodeSchema = z.object({
         scene,
         stamp: z.object({top: z.string(), main: z.string(), at, pos: z.enum(['bottom', 'left', 'right', 'top']).optional()}).optional(),
         sfx: z.array(z.object({type: z.enum(['tick', 'paper', 'whoosh', 'stamp', 'glass', 'switch', 'scratch']), at})).optional(),
-      }).refine((b) => b.say.trim().length > 1 || b.scene.type === 'title', 'every beat needs narration in "say"; only a chapter card (title scene) may be silent'),
+      }).refine((b) => b.say.trim().length > 1 || b.scene.type === 'title' || (b.scene.type === 'broll' && b.scene.hold), 'every beat needs narration in "say"; only a chapter card (title scene) or a clip with "hold" may be silent')
+      .refine((b) => !(b.scene.type === 'broll' && b.scene.hold && b.say.trim()), 'a clip with "hold" plays its own sound, so "say" must be ""'),
     )
     .min(2),
   sources: z.array(z.string()).min(1),

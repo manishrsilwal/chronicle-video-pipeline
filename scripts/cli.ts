@@ -38,7 +38,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import {spawnSync} from 'node:child_process';
 import {
-  CHAPTER_PAUSE, ROOT, buildTimings, channel, epDir, estimateWords, ffmpeg, fullScript, isSilent, loadEnv, log, openPauses, outDir, padWav, readEpisode, readJson, scriptWords, splitWords, toSrt, ttsMismatch, warn, wavDuration, wordCount, writeJson, alignWords, nrm, silences, snapToSilences,
+  ROOT, buildTimings, channel, epDir, estimateWords, ffmpeg, fullScript, isSilent, loadEnv, log, openPauses, outDir, padWav, pauseOf, readEpisode, readJson, scriptWords, splitWords, toSrt, ttsMismatch, warn, wavDuration, wordCount, writeJson, alignWords, nrm, silences, snapToSilences,
   targetFor,
   toneOf,
   wpmOf,
@@ -436,7 +436,7 @@ const cmdCheck = (slugArg?: string) => {
   const v = EpisodeSchema.safeParse(ep);
   if (!v.success) v.error.issues.forEach((i) => err(`schema ${i.path.join('.')}: ${i.message}`));
   const n = wordCount(ep);
-  const secs = (n / wpmOf(ep)) * 60 + ep.beats.filter(isSilent).length * CHAPTER_PAUSE;
+  const secs = (n / wpmOf(ep)) * 60 + ep.beats.filter(isSilent).reduce((s, b) => s + pauseOf(b), 0);
   log(`${ep.beats.length} beats, ${n} words ≈ ${secs.toFixed(0)} s at ${wpmOf(ep)} wpm (${toneOf(ep)} tone)`);
   const fm = ep.formats ?? ['short', 'wide'];
   const maxShort = targetFor('short', toneOf(ep)).maxWords;
@@ -446,6 +446,7 @@ const cmdCheck = (slugArg?: string) => {
     if (b.tts && /\[[^\]]*\]/.test(b.tts)) err(`beat ${i + 1} (${b.id}): tts uses [square] tags; this voice model wants <angle> tags ([…] marks speakers)`);
     const words = splitWords(b.say);
     if (isSilent(b) && (i === 0 || i === ep.beats.length - 1)) err(`beat ${i + 1} (${b.id}): the first and last beats need narration`);
+    if (i > 0 && isSilent(b) && isSilent(ep.beats[i - 1])) err(`beat ${i + 1} (${b.id}): two silent beats in a row; put a line of narration between them`);
     if (b.scene.type === 'title' && /^chapter\b/i.test(b.say)) warn(`beat ${i + 1} (${b.id}): the chapter card is read aloud; set "say": "" so it is a silent break`);
     const has = (q: string | number | undefined) => q === undefined || typeof q === 'number' || words.some((w) => nrm(w).startsWith(nrm(q.split('#')[0])));
     const refs: (string | number | undefined)[] = [b.stamp?.at, ...(b.sfx ?? []).map((s) => s.at)];
@@ -470,6 +471,12 @@ const cmdCheck = (slugArg?: string) => {
       const a = ep.assets?.[src];
       for (const f of assetFiles(src, a, ep.formats))
         if (!fs.existsSync(P(slug, f))) err(`beat ${i + 1}: media "${src}" not found (${f})${a?.commons ? ' — run npm run images' : a?.recon ? ` — run npm run recon -- ${slug} ${src}` : ''}`);
+      if (s.type === 'broll' && s.hold) {
+        const info = spawnSync('npx', ['remotion', 'ffmpeg', '-hide_banner', '-i', P(slug, a?.file ?? src)], {cwd: ROOT, encoding: 'utf8'}).stderr ?? '';
+        const [h, m, sec] = (info.match(/Duration: (\d+):(\d+):([\d.]+)/) ?? []).slice(1).map(Number);
+        if (!/Stream .*Audio:/.test(info)) err(`beat ${i + 1} (${b.id}): "hold" plays the clip's own sound, but ${src} has none`);
+        else if (h * 3600 + m * 60 + sec < (s.start ?? 0) + s.hold) err(`beat ${i + 1} (${b.id}): ${src} is shorter than start + hold`);
+      }
       if (a?.recon && s.type !== 'broll') err(`beat ${i + 1}: reconstruction "${src}" can only be played by a broll scene`);
       if (s.type === 'broll' && (s.ai ?? a?.ai)) warn(`beat ${i + 1}: AI footage — tick "altered or synthetic content" when uploading`);
     }
@@ -587,7 +594,7 @@ const cmdRender = async () => {
     if (format === 'wide' && !draft) await renderThumb(slug, serveUrl);
   }
   const t = readJson<Timings>(P(slug, 'timings.json'));
-  fs.writeFileSync(path.join(outDir(slug), `${slug}.srt`), toSrt(t));
+  fs.writeFileSync(path.join(outDir(slug), `${slug}.srt`), toSrt(t, readEpisode(slug)));
   fs.writeFileSync(path.join(outDir(slug), 'description.txt'), await description(slug));
   log(`→ out/${slug}.srt and out/description.txt`);
 };

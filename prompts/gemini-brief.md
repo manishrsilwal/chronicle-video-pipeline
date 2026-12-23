@@ -152,7 +152,7 @@ The same scene is laid out for both 9:16 and 16:9, so describe *what* to show, n
 | `timeline` | 2–5 dated events | `items: [{year, label, at?}]` | label ≤ 28 chars |
 | `versus` | either/or, claim vs fact, two people | `title?`, `left: {lines, foot?}`, `right: {lines, foot?}`, `at?` (when the right card appears) | ≤ 3 lines of ≤ 12 chars each |
 | `quote` | a real, sourced quotation | `text`, `who`, `when?`, `at?` | ≤ 25 words. The narrator reads the quote aloud, word for word, inside `say` (never stop at "…he answered:" and leave it silent); put `at` on the quote's first word, so it appears as it is spoken |
-| `broll` | a video clip (archive film or AI) | `src` (asset key), `ai?`, `start?` (seconds into clip), `label?` | AI clips need `"ai": true` |
+| `broll` | a video clip (archive film or AI) | `src` (asset key), `ai?`, `start?` (seconds into clip), `label?`, `hold?`, `heard?` | AI clips need `"ai": true`. `hold` (seconds) with `"say": ""` plays the clip alone with its own sound: use it only when the topic notes say the clip has usable original sound |
 | `title` | silent chapter card (`"say": ""`) or final line | `kicker?`, `title` | title ≤ 20 chars |
 
 **Map notes:**

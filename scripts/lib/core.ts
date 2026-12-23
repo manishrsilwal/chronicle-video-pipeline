@@ -2,7 +2,8 @@ import fs from 'node:fs';
 import path from 'node:path';
 import {execFileSync, spawnSync} from 'node:child_process';
 import {fileURLToPath} from 'node:url';
-import type {CaptionGroup, Episode, Timings, Word} from '../../src/types';
+import {beatWindows} from '../../src/timeline';
+import type {Beat, CaptionGroup, Episode, Timings, Word} from '../../src/types';
 
 export const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 export const channel = JSON.parse(fs.readFileSync(path.join(ROOT, 'config/channel.json'), 'utf8'));
@@ -247,7 +248,9 @@ export const captionGroups = (words: Word[], maxChars = 17): CaptionGroup[] => {
 /** a chapter card is silent (say: ""): the pause between the lines around it, long enough to read the card and let the music breathe */
 export const CHAPTER_PAUSE = 3.4;
 export const isSilent = (b: {say: string}) => !splitWords(b.say).length;
-/** widen the recording's own pause at every silent beat to CHAPTER_PAUSE; later words move along. A second run finds the pause there and adds nothing */
+/** how long a silent beat lasts: a clip heard with its own sound (`hold`) sets its own length */
+export const pauseOf = (b: Beat) => (b.scene.type === 'broll' && b.scene.hold ? b.scene.hold + 0.5 : CHAPTER_PAUSE);
+/** widen the recording's own pause at every silent beat to pauseOf(beat); later words move along. A second run finds the pause there and adds nothing */
 export const openPauses = (ep: Episode, words: Word[], dur: number, sil: [number, number][] = []) => {
   const out = words.map((w) => ({...w}));
   const pauses: {at: number; add: number}[] = [];
@@ -259,14 +262,14 @@ export const openPauses = (ep: Episode, words: Word[], dur: number, sil: [number
     const len = ([a, b]: [number, number]) => b - a, gap = ([a, b]: [number, number]) => Math.min(Math.abs(a - out[j].a), Math.abs(b - out[j].a));
     const within = (n: number) => sil.map(([a, b]): [number, number] => [a + shift, b + shift]).filter(([a, b]) => a > (out[j - n]?.a ?? -1) && b < (out[j + n]?.a ?? Infinity) + 0.05);
     // a break opened by an earlier run is longer than any pause in speech, so look for it a few words either way
-    const opened = within(4).filter((x) => len(x) > CHAPTER_PAUSE - 0.4).sort((x, y) => gap(x) - gap(y))[0];
+    const opened = within(4).filter((x) => len(x) > pauseOf(b) - 0.4).sort((x, y) => gap(x) - gap(y))[0];
     const real = opened ?? within(1).sort((x, y) => len(y) - len(x))[0];
     if (real) {
       for (let k = j - 1, end = real[0]; k >= 0 && out[k].b > end; end = out[k].a, k--) (out[k].b = +end.toFixed(3)), (out[k].a = +Math.min(out[k].a, end - 0.05).toFixed(3));
       for (let k = j, at = real[1]; k < out.length && out[k].a < at; at = out[k].a + 0.04, k++) (out[k].a = +at.toFixed(3)), (out[k].b = +Math.max(out[k].b, at + 0.05).toFixed(3));
       out[j - 1].b = +real[0].toFixed(3), out[j].a = +real[1].toFixed(3);
     }
-    const from = out[j - 1].b, to = out[j].a, add = CHAPTER_PAUSE - (to - from);
+    const from = out[j - 1].b, to = out[j].a, add = pauseOf(b) - (to - from);
     if (add < 0.05) return;
     pauses.push({at: (from + to) / 2 - shift, add});
     shift += add;
@@ -292,8 +295,8 @@ const ts = (s: number) => {
   const ms = Math.round(s * 1000), h = Math.floor(ms / 3600000), m = Math.floor((ms % 3600000) / 60000), sec = Math.floor((ms % 60000) / 1000);
   return `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}:${String(sec).padStart(2, '0')},${String(ms % 1000).padStart(3, '0')}`;
 };
-/** phrase-length cues for platform uploads (burned-in captions are shorter) */
-export const toSrt = (t: Timings) => {
+/** phrase-length cues for platform uploads (burned-in captions are shorter), with the words heard in a clip's own sound */
+export const toSrt = (t: Timings, ep?: Episode) => {
   const cues: {a: number; b: number; text: string}[] = [];
   let cur: Word[] = [];
   t.words.forEach((w, i) => {
@@ -305,6 +308,9 @@ export const toSrt = (t: Timings) => {
       cur = [];
     }
   });
+  const wins = beatWindows(t);
+  ep?.beats.forEach((b, i) => b.scene.type === 'broll' && b.scene.heard?.forEach((h) => cues.push({a: wins[i].start + h.from, b: wins[i].start + h.to, text: `[Original audio] ${h.text}`})));
+  cues.sort((x, y) => x.a - y.a);
   return cues.map((c, i) => `${i + 1}\n${ts(c.a)} --> ${ts(c.b)}\n${c.text}\n`).join('\n');
 };
 

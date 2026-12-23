@@ -292,7 +292,7 @@ export const Broll: React.FC<{scene: BrollScene; aiTag: string; reconTag: string
   const src = recon ? staticFile(`ep/video/recon-${scene.src}-${layout.format}.mp4`) : epFile(episode, scene.src);
   return (
     <AbsoluteFill style={{opacity: on(t, 0, 0.3)}}>
-      <OffthreadVideo src={src} muted startFrom={Math.round((scene.start ?? 0) * fps)} style={{width: '100%', height: '100%', objectFit: 'cover'}} />
+      <OffthreadVideo src={src} muted={!scene.hold} startFrom={Math.round((scene.start ?? 0) * fps)} style={{width: '100%', height: '100%', objectFit: 'cover'}} />
       {!recon && <AbsoluteFill style={{background: 'rgba(11,14,20,0.22)'}} />}
       <Scrim layout={layout} a={recon ? 0.3 : 0.9} />
       {(isAi || recon) && (
@@ -301,6 +301,9 @@ export const Broll: React.FC<{scene: BrollScene; aiTag: string; reconTag: string
         </div>
       )}
       {scene.label && <PrintLabel label={scene.label} k={on(t, 0.4)} floating />}
+      {(scene.heard ?? []).filter((h) => t >= h.from && t < h.to).map((h) => (
+        <div key={h.from} style={{position: 'absolute', left: '10%', right: '10%', top: layout.content.y + layout.content.h, textAlign: 'center', fontFamily: F.sans, fontWeight: 800, fontSize: 56, lineHeight: 1.15, color: C.ink, textShadow: '0 2px 14px rgba(0,0,0,0.9)'}}>{`“${h.text}”`}</div>
+      ))}
     </AbsoluteFill>
   );
 };

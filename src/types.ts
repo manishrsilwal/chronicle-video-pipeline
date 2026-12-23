@@ -24,7 +24,7 @@ export type BarsScene = { type: 'bars'; title?: string; items: { label: string; 
 export type QuoteScene = { type: 'quote'; text: string; who: string; when?: string; /** the quote's words appear here; the attribution shows from the start */ at?: At };
 export type VersusScene = { type: 'versus'; title?: string; left: { lines: string[]; foot?: string }; right: { lines: string[]; foot?: string }; at?: At };
 export type TimelineScene = { type: 'timeline'; items: { year: string; label: string; at?: At }[] };
-export type BrollScene = { type: 'broll'; src: string; ai?: boolean; start?: number; label?: string };
+export type BrollScene = { type: 'broll'; src: string; ai?: boolean; start?: number; label?: string; /** seconds the clip plays alone with its own sound, no narration (say: "") and no music */ hold?: number; /** words heard in the clip, captioned on screen and in the .srt; times are seconds into the beat */ heard?: { from: number; to: number; text: string }[] };
 export type TitleScene = { type: 'title'; kicker?: string; title: string };
 export type Scene = MapScene | CountScene | PhotoScene | DossierScene | BarsScene | QuoteScene | VersusScene | TimelineScene | BrollScene | TitleScene;
 

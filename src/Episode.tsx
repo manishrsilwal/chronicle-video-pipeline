@@ -6,7 +6,7 @@ import {BeatCtx, makeAt, on, seg} from './anim';
 import {Captions, Finish, HandlePill, Header, Stamp, Table} from './components/chrome';
 import {MapScene} from './scenes/MapScene';
 import {Bars, Broll, Count, Dossier, Photo, Quote, Timeline, Title, Versus} from './scenes/cards';
-import type {Beat, EpisodeProps, SfxName, Timings, Word} from './types';
+import type {Beat, BrollScene, EpisodeProps, SfxName, Timings, Word} from './types';
 import {beatWindows} from './timeline';
 
 const db = (x: number) => 10 ** (x / 20);
@@ -121,7 +121,11 @@ export const EpisodeComp: React.FC<EpisodeProps> = (props) => {
   const t = frame / fps;
   const layout = layoutFor(format);
   const wins = useMemo(() => beatWindows(timings), [timings]);
-  const sfx = useMemo(() => sfxEvents(props), [props]);
+  // effects stay behind the narrator: one that lands under speech drops by sfx.duckDb more
+  const sfx = useMemo(() => sfxEvents(props).map((e) => {
+    const talking = timings.words.some((w) => w.a < e.t + 0.5 && w.b > e.t - 0.1);
+    return {...e, level: channel.sfx.levelDb + (talking ? channel.sfx.duckDb : 0)};
+  }), [props, timings]);
   const voiceEnd = timings.dur + 0.4;
 
   // music: steady bed, dips while the narrator talks, lifts on the end card, fades out
@@ -138,13 +142,16 @@ export const EpisodeComp: React.FC<EpisodeProps> = (props) => {
     }
     return sm;
   }, [timings, fps, durationInFrames]);
+  // a clip heard with its own sound plays without music
+  const alone = wins.filter((_, i) => (episode.beats[i].scene as BrollScene).hold);
   const musicVol = (f: number) => {
     const tt = f / fps;
     const end = durationInFrames / fps;
     const lift = seg(tt, voiceEnd - 0.2, voiceEnd + 0.6);
     const fade = 1 - seg(tt, end - 1.2, end);
     const fadeIn = seg(tt, 0, 0.6);
-    return db(channel.music.levelDb + channel.music.duckDb * (speaking[f] ?? 0) + channel.music.endLiftDb * lift) * fade * fadeIn;
+    const quiet = Math.max(0, ...alone.map((w) => seg(tt, w.start - 0.5, w.start) * (1 - seg(tt, w.end - 0.3, w.end + 0.6))));
+    return db(channel.music.levelDb + channel.music.duckDb * (speaking[f] ?? 0) + channel.music.endLiftDb * lift) * fade * fadeIn * (1 - quiet);
   };
 
   return (
@@ -178,7 +185,7 @@ export const EpisodeComp: React.FC<EpisodeProps> = (props) => {
       {musicSrc && <Audio src={musicSrc.startsWith('brand/') ? staticFile(musicSrc) : staticFile('ep/' + musicSrc)} volume={musicVol} loop />}
       {sfx.map((e, i) => (
         <Sequence key={i} from={Math.round(e.t * fps)} durationInFrames={Math.round(1.5 * fps)} layout="none" name={`sfx ${e.type}`}>
-          <Audio src={staticFile(`brand/sfx/${e.type}.wav`)} volume={db(channel.sfx.levelDb)} />
+          <Audio src={staticFile(`brand/sfx/${e.type}.wav`)} volume={db(e.level)} />
         </Sequence>
       ))}
     </AbsoluteFill>

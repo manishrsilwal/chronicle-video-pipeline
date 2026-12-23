@@ -43,7 +43,8 @@
     "endLiftDb": 6
   },
   "sfx": {
-    "levelDb": -9
+    "levelDb": -14,
+    "duckDb": -8
   },
   "aiTag": "AI ILLUSTRATION",
   "reconTag": "RECONSTRUCTION",

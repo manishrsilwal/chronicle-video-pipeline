@@ -3,7 +3,7 @@ import assert from 'node:assert';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import {CHAPTER_PAUSE, buildTimings, estimateWords, fullScript, joinPauses, openPauses, padWav, scriptWords, snapToSilences, wavDuration, wavFromPcm16} from './core';
+import {CHAPTER_PAUSE, buildTimings, estimateWords, fullScript, joinPauses, openPauses, padWav, scriptWords, snapToSilences, toSrt, wavDuration, wavFromPcm16} from './core';
 import {EpisodeSchema} from './schema';
 const scene = {type: 'title', title: 'x'};
 const ep: any = {slug: 's', title: 't', sources: ['s'], beats: [{id: 'a', say: 'One line here.', scene}, {id: 'c1', say: '', scene}, {id: 'b', say: 'Two lines here.', scene}, {id: 'c2', say: '', scene}, {id: 'd', say: 'The end.', scene}]};
@@ -27,6 +27,17 @@ const late = o.words.map((w, i) => (i === 2 ? {...w, a: o.words[3].a - 0.01, b: 
 const held = openPauses(ep, late, o.dur, [[o.words[2].b, o.words[3].a], [o.words[5].b, o.words[6].a]]);
 assert.equal(held.pauses.length, 0);
 assert.ok(held.words[2].b <= o.words[2].b + 0.001 && held.words[2].a > held.words[1].a);
+// a clip heard with its own sound (`hold`) is a silent beat that sets its own length
+const clip = {...ep, beats: ep.beats.map((b: any) => (b.id === 'c1' ? {...b, scene: {type: 'broll', src: 'v', hold: 8}} : b))};
+assert.ok(EpisodeSchema.safeParse(clip).success);
+assert.ok(!EpisodeSchema.safeParse({...clip, beats: clip.beats.map((b: any) => (b.id === 'c1' ? {...b, say: 'Talking over it.'} : b))}).success);
+const h = openPauses(clip, words, 6);
+assert.ok(Math.abs(h.words[3].a - h.words[2].b - 8.5) < 0.01 && Math.abs(h.words[6].a - h.words[5].b - CHAPTER_PAUSE) < 0.01);
+assert.equal(openPauses(clip, h.words, h.dur, [[h.words[2].b, h.words[3].a], [h.words[5].b, h.words[6].a]]).pauses.length, 0);
+// the words heard in it are captioned between the lines around it
+const heard = {...clip, beats: clip.beats.map((b: any) => (b.id === 'c1' ? {...b, scene: {...b.scene, heard: [{from: 0.1, to: 2, text: 'Evacuate.'}]}} : b))};
+const srt = toSrt(buildTimings(heard, h.words, h.dur, false), heard).split('\n\n');
+assert.deepEqual([srt[0], srt[1], srt[2]].map((c) => c.trim().split('\n')[2]), ['One line here.', '[Original audio] Evacuate.', 'Two lines here.']);
 const t = buildTimings(ep, o.words, o.dur, false);
 assert.ok(t.beats[1].start > t.beats[0].end && t.beats[1].end === t.beats[2].start && t.beats[1].end - t.beats[1].start > 2.8);
 const wav = path.join(os.tmpdir(), `pause-check-${process.pid}.wav`);
