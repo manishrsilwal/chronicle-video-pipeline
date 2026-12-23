@@ -613,7 +613,7 @@ const description = async (slug: string) => {
   const ai = Object.values(ep.assets ?? {}).some((a) => a.ai) || ep.beats.some((b) => b.scene.type === 'broll' && b.scene.ai);
   const lf = ep.longForm;
   const isWide = (ep.formats ?? ['short', 'wide']).includes('wide');
-  return [
+  const text = (pdLinks: boolean) => [
     ...(lf ? [`▶ Full story: ${lf.title ?? lf.slug}${lf.url ? ' ' + lf.url : ''}`, ''] : []),
     ep.title,
     '',
@@ -623,7 +623,7 @@ const description = async (slug: string) => {
     'SOURCES',
     ...ep.sources.map((s) => `• ${s}`),
     '',
-    ...(credits.length ? ['IMAGE CREDITS', ...new Set(credits.map((a) => `• ${a.credit ?? 'Unknown'} (${a.license ?? 'license?'})${a.url ? ' ' + a.url : ''}`)), ''] : []),
+    ...(credits.length ? ['IMAGE CREDITS', ...new Set(credits.map((a) => `• ${a.credit ?? 'Unknown'} (${a.license ?? 'license?'})${a.url && (pdLinks || !/public domain|cc0/i.test(a.license ?? '')) ? ' ' + a.url : ''}`)), ''] : []),
     ep.beats.some((b) => b.scene.type === 'map')
       ? 'Maps: Natural Earth (public domain); lakes © OpenStreetMap contributors (ODbL). Music and sound effects: original.'
       : 'Music and sound effects: original.',
@@ -639,6 +639,9 @@ const description = async (slug: string) => {
     '[ ] Upload the .srt as English subtitles',
     '',
   ].join('\n');
+  // YouTube cuts at 4,900 characters: public-domain images don't need their link, so drop those before losing the voice note and hashtags
+  const full = text(true);
+  return full.split('\n--- upload checklist')[0].length > 4900 ? text(false) : full;
 };
 
 const cmdDescribe = async () => {
