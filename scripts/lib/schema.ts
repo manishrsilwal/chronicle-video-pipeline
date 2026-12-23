@@ -20,7 +20,7 @@ const scene = z.discriminatedUnion('type', [
   z.object({type: z.literal('photo'), src: z.string(), mode: z.enum(['full', 'print']).optional(), focus: z.tuple([z.number(), z.number()]).optional(), zoom: z.tuple([z.number(), z.number()]).optional(), label: z.string().optional(), sub: z.string().optional()}),
   z.object({type: z.literal('dossier'), src: z.string(), name: z.string(), years: z.string().optional(), facts: z.array(z.string()).optional()}),
   z.object({type: z.literal('bars'), title: z.string().optional(), items: z.array(z.object({label: z.string(), value: z.number(), note: z.string().optional(), at, dim: z.boolean().optional()})).min(1), max: z.number().optional()}),
-  z.object({type: z.literal('quote'), text: z.string(), who: z.string(), when: z.string().optional()}),
+  z.object({type: z.literal('quote'), text: z.string(), who: z.string(), when: z.string().optional(), at}),
   z.object({type: z.literal('versus'), title: z.string().optional(), left: z.object({lines: z.array(z.string()), foot: z.string().optional()}), right: z.object({lines: z.array(z.string()), foot: z.string().optional()}), at}),
   z.object({type: z.literal('timeline'), items: z.array(z.object({year: z.string(), label: z.string(), at})).min(1)}),
   z.object({type: z.literal('broll'), src: z.string(), ai: z.boolean().optional(), start: z.number().optional(), label: z.string().optional()}),

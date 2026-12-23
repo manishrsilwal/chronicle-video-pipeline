@@ -151,7 +151,7 @@ The same scene is laid out for both 9:16 and 16:9, so describe *what* to show, n
 | `bars` | comparing quantities | `title?`, `items: [{label, value, note?, at?, dim?}]` | 2–4 items; `label` is the displayed figure ("193,000 L") |
 | `timeline` | 2–5 dated events | `items: [{year, label, at?}]` | label ≤ 28 chars |
 | `versus` | either/or, claim vs fact, two people | `title?`, `left: {lines, foot?}`, `right: {lines, foot?}`, `at?` (when the right card appears) | ≤ 3 lines of ≤ 12 chars each |
-| `quote` | a real, sourced quotation | `text`, `who`, `when?` | ≤ 25 words |
+| `quote` | a real, sourced quotation | `text`, `who`, `when?`, `at?` | ≤ 25 words. When `say` sets the quote up ("…he answered:"), put `at` on the last word of the set-up, so the quote doesn't appear before it |
 | `broll` | a video clip (archive film or AI) | `src` (asset key), `ai?`, `start?` (seconds into clip), `label?` | AI clips need `"ai": true` |
 | `title` | chapter card or final line | `kicker?`, `title` | title ≤ 20 chars |
 

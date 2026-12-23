@@ -68,7 +68,7 @@ Add voice tags so the read sounds like a person telling the story, not a list be
 | `bars` | comparing 2–4 quantities | `title?, items[{label, value, note?, at?, dim?}]` |
 | `timeline` | 2–5 dated events | `items[{year, label, at?}]` |
 | `versus` | either/or, claim vs fact, two people | `title?, left{lines[], foot?}, right{lines[], foot?}, at?` |
-| `quote` | a real, sourced quotation (≤ 25 words) | `text, who, when?` |
+| `quote` | a real, sourced quotation (≤ 25 words) | `text, who, when?, at?` — when `say` sets the quote up, put `at` on the last word of the set-up, so the quote doesn't appear before it |
 | `broll` | video clips (archive film, Veo) | `src, ai?: true for AI footage, start?, label?` |
 | `broll` (reconstruction) | a moment with no footage or photo: a drawn map or diagram, labelled RECONSTRUCTION | `src` = an asset with `recon: {labels: [...]}`, one beat per asset; every on-screen word must be one of its labels |
 | `title` | chapter card / final line | `kicker?, title` |

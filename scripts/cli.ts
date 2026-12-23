@@ -444,6 +444,7 @@ const cmdCheck = (slugArg?: string) => {
     const refs: (string | number | undefined)[] = [b.stamp?.at, ...(b.sfx ?? []).map((s) => s.at)];
     const s = b.scene;
     if (s.type === 'map') refs.push(...s.points.map((p) => p.at), ...(s.route ?? []).map((r) => r.at));
+    if (s.type === 'quote') refs.push(s.at);
     if (s.type === 'bars') refs.push(...s.items.map((x) => x.at));
     if (s.type === 'timeline') refs.push(...s.items.map((x) => x.at));
     if (s.type === 'versus') {
@@ -594,7 +595,8 @@ const chapters = (ep: Episode, t: Timings) => {
   const list: {at: number; name: string}[] = [];
   ep.beats.forEach((b, i) => {
     if (b.scene.type !== 'title' || i === ep.beats.length - 1) return;
-    const name = b.scene.title.charAt(0).toUpperCase() + b.scene.title.slice(1).toLowerCase();
+    const raw = b.scene.title;
+    const name = raw === raw.toUpperCase() ? raw.charAt(0) + raw.slice(1).toLowerCase() : raw;
     list.push({at: wins[i].start, name});
   });
   if (!list.length) return [];
@@ -621,14 +623,14 @@ const description = async (slug: string) => {
     'SOURCES',
     ...ep.sources.map((s) => `• ${s}`),
     '',
-    ...(credits.length ? ['IMAGE CREDITS', ...credits.map((a) => `• ${a.credit ?? 'Unknown'} (${a.license ?? 'license?'})${a.url ? ' ' + a.url : ''}`), ''] : []),
+    ...(credits.length ? ['IMAGE CREDITS', ...new Set(credits.map((a) => `• ${a.credit ?? 'Unknown'} (${a.license ?? 'license?'})${a.url ? ' ' + a.url : ''}`)), ''] : []),
     ep.beats.some((b) => b.scene.type === 'map')
       ? 'Maps: Natural Earth (public domain); lakes © OpenStreetMap contributors (ODbL). Music and sound effects: original.'
       : 'Music and sound effects: original.',
     'Narration voice: AI text-to-speech (Google Gemini), written and fact-checked by the channel.',
     ...(ai ? ['Some atmospheric shots are AI-generated illustrations, labelled on screen.'] : []),
     '',
-    (ep.tags ?? ['history', 'shorts']).map((x) => '#' + x.replace(/\s+/g, '')).join(' '),
+    (ep.tags ?? ['history', 'shorts']).map((x) => '#' + x.replace(/[^\p{L}\p{N}_]/gu, '')).join(' '),
     '',
     '--- upload checklist (delete before posting) ---',
     ...(ai ? ['[ ] "Altered or synthetic content": YES'] : ['[ ] "Altered or synthetic content": NO']),

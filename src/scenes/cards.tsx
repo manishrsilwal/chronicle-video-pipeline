@@ -183,20 +183,22 @@ export const Bars: React.FC<{scene: BarsScene}> = ({scene}) => {
 
 /* ---------------- quote ---------------- */
 export const Quote: React.FC<{scene: QuoteScene}> = ({scene}) => {
-  const {t, layout} = useBeat();
+  const {t, at, layout} = useBeat();
   const short = layout.format === 'short';
   const words = scene.text.split(' ');
+  const t0 = at(scene.at, 0.15);
+  const whoT = scene.at === undefined ? 0.4 + words.length * 0.05 : 0.2;
   return (
     <Center style={{alignItems: 'flex-start', padding: short ? '0 30px' : '0 120px'}}>
       <div style={{fontFamily: F.serif, fontWeight: 700, fontSize: 160, lineHeight: 0.6, color: C.amber, opacity: on(t, 0, 0.3), height: 70}}>“</div>
       <div style={{fontFamily: F.serif, fontStyle: 'italic', fontWeight: 500, fontSize: short ? 54 : 58, lineHeight: 1.22, color: C.ink}}>
         {words.map((w, i) => (
-          <span key={i} style={{opacity: on(t, 0.15 + i * 0.05, 0.25)}}>
+          <span key={i} style={{opacity: on(t, t0 + i * 0.05, 0.25)}}>
             {w}{' '}
           </span>
         ))}
       </div>
-      <div style={{marginTop: 30, fontFamily: F.mono, fontWeight: 600, fontSize: 26, color: C.amber, opacity: on(t, 0.4 + words.length * 0.05)}}>
+      <div style={{marginTop: 30, fontFamily: F.mono, fontWeight: 600, fontSize: 26, color: C.amber, opacity: on(t, whoT)}}>
         — {scene.who.toUpperCase()}
         {scene.when ? `, ${scene.when}` : ''}
       </div>
@@ -291,8 +293,8 @@ export const Broll: React.FC<{scene: BrollScene; aiTag: string; reconTag: string
   return (
     <AbsoluteFill style={{opacity: on(t, 0, 0.3)}}>
       <OffthreadVideo src={src} muted startFrom={Math.round((scene.start ?? 0) * fps)} style={{width: '100%', height: '100%', objectFit: 'cover'}} />
-      <AbsoluteFill style={{background: 'rgba(11,14,20,0.22)'}} />
-      <Scrim layout={layout} a={0.9} />
+      {!recon && <AbsoluteFill style={{background: 'rgba(11,14,20,0.22)'}} />}
+      <Scrim layout={layout} a={recon && layout.format === 'wide' ? 0.3 : 0.9} />
       {(isAi || recon) && (
         <div style={{position: 'absolute', right: layout.format === 'short' ? 150 : 60, top: layout.format === 'short' ? 400 : 140, fontFamily: F.mono, fontWeight: 500, fontSize: 18, color: 'rgba(236,230,216,0.75)', background: 'rgba(10,12,17,0.6)', padding: '3px 8px'}}>
           {recon ? reconTag : aiTag}
