@@ -21,7 +21,7 @@ topic.md (human brief + research)
 **Added automatically — do not write these yourself:**
 - Word-by-word captions on screen (from the narration). Never put the narration in headers or labels.
 - The {{handle}} badge, the dark "archive light table" background, grain, {{endCard}} and credits.
-- Sound effects on every chapter card, pin, route, stamp, bar and count. Ordinary cuts are silent. Original music under the voice.
+- Quiet sound effects on every pin, route, stamp, bar and count. Cuts are silent; on a chapter card the music swells instead. No whooshes. Original music under the voice.
 - The video description (built from `title`, `hook`, `sources` and image credits).
 
 **What you control:** the words spoken (`say`), what is on screen for each beat (`scene`), the small amber header (`header`), an optional red stamp (`stamp`), the exact spoken word each visual lands on (`at`), the sources, and which images or AI clips are used.

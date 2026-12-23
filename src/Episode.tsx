@@ -57,7 +57,7 @@ const SceneSwitch: React.FC<{beat: Beat}> = ({beat}) => {
 /** a silent title card between chapters */
 const isChapter = (b: Beat) => b.scene.type === 'title' && !b.say.trim();
 
-/** foley: a sound on every chapter card, stamp, pin and ink route, plus whatever the beat asks for */
+/** foley: a sound on every stamp, pin and ink route, plus whatever the beat asks for */
 export const sfxEvents = (props: EpisodeProps) => {
   const {episode, timings} = props;
   const wins = beatWindows(timings);
@@ -67,7 +67,6 @@ export const sfxEvents = (props: EpisodeProps) => {
     const words = timings.words.filter((w) => w.beat === i).map((w) => ({...w, a: w.a - w0, b: w.b - w0}));
     const at = makeAt(words);
     const dur = wins[i].end - w0;
-    if (i > 0 && isChapter(b)) out.push({t: w0, type: 'whoosh'}); // ordinary cuts are silent: a sound marks something
     if (b.stamp) out.push({t: w0 + at(b.stamp.at, dur * 0.55), type: 'stamp'});
     if (b.scene.type === 'map') {
       const n = b.scene.points.length;
@@ -144,6 +143,8 @@ export const EpisodeComp: React.FC<EpisodeProps> = (props) => {
   }, [timings, fps, durationInFrames]);
   // a clip heard with its own sound plays without music
   const alone = wins.filter((_, i) => (episode.beats[i].scene as BrollScene).hold);
+  // no effect marks a cut or a chapter: on a chapter card the music swells and settles before the next line
+  const chapters = wins.filter((_, i) => isChapter(episode.beats[i]));
   const musicVol = (f: number) => {
     const tt = f / fps;
     const end = durationInFrames / fps;
@@ -151,7 +152,8 @@ export const EpisodeComp: React.FC<EpisodeProps> = (props) => {
     const fade = 1 - seg(tt, end - 1.2, end);
     const fadeIn = seg(tt, 0, 0.6);
     const quiet = Math.max(0, ...alone.map((w) => seg(tt, w.start - 0.5, w.start) * (1 - seg(tt, w.end - 0.3, w.end + 0.6))));
-    return db(channel.music.levelDb + channel.music.duckDb * (speaking[f] ?? 0) + channel.music.endLiftDb * lift) * fade * fadeIn * (1 - quiet);
+    const swell = Math.max(0, ...chapters.map((w) => seg(tt, w.start - 0.2, w.start + 1) * (1 - seg(tt, w.end - 0.9, w.end + 0.1))));
+    return db(channel.music.levelDb + channel.music.chapterLiftDb * swell + channel.music.duckDb * (speaking[f] ?? 0) + channel.music.endLiftDb * lift) * fade * fadeIn * (1 - quiet);
   };
 
   return (
@@ -182,7 +184,8 @@ export const EpisodeComp: React.FC<EpisodeProps> = (props) => {
       <Finish layout={layout} />
 
       <Audio src={staticFile('ep/narration.wav')} />
-      {musicSrc && <Audio src={musicSrc.startsWith('brand/') ? staticFile(musicSrc) : staticFile('ep/' + musicSrc)} volume={musicVol} loop />}
+      {/* extend: the volume follows the video's time; by default it starts over with every loop of the bed */}
+      {musicSrc && <Audio src={musicSrc.startsWith('brand/') ? staticFile(musicSrc) : staticFile('ep/' + musicSrc)} volume={musicVol} loop loopVolumeCurveBehavior="extend" />}
       {sfx.map((e, i) => (
         <Sequence key={i} from={Math.round(e.t * fps)} durationInFrames={Math.round(1.5 * fps)} layout="none" name={`sfx ${e.type}`}>
           <Audio src={staticFile(`brand/sfx/${e.type}.wav`)} volume={db(e.level)} />

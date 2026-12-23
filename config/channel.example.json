@@ -40,7 +40,8 @@
     "default": "brand/music/bed-dminor.wav",
     "levelDb": -20,
     "duckDb": -4,
-    "endLiftDb": 6
+    "endLiftDb": 6,
+    "chapterLiftDb": 8
   },
   "sfx": {
     "levelDb": -14,
