@@ -583,7 +583,9 @@ const propsFor = (slug: string, format: Format): EpisodeProps => {
 const bundleOnce = async () => {
   const {bundle} = await import('@remotion/bundler');
   log('bundling…');
-  return bundle({entryPoint: path.join(ROOT, 'src/index.ts'), publicDir: path.join(ROOT, 'public')});
+  const dir = await bundle({entryPoint: path.join(ROOT, 'src/index.ts'), publicDir: path.join(ROOT, 'public')});
+  process.on('exit', () => fs.rmSync(dir, {recursive: true, force: true})); // a full copy of public/ (up to 1.6 GB) that nothing else deletes
+  return dir;
 };
 
 const browserExecutable = process.env.REMOTION_BROWSER_EXECUTABLE || null;
