@@ -1,6 +1,6 @@
 # How to write an episode
 
-(The fuller version for Gemini, with truth and anti-repetition rules, is `prompts/gemini-brief.md`. Follow that too.)
+(The fuller version for Gemini, with truth and anti-repetition rules and **Writing to be watched** (hooks, holding attention, titles, each platform), is `prompts/gemini-brief.md`. Follow that too.)
 
 You are writing `episode.json` for the history channel named in `config/channel.json` (`name`, `handle`). It is rendered by a Remotion pipeline as a 9:16 Short and a 16:9 video from the same beats. Visual style: an archive "light table" — dark slate, amber mono header plates, maps with an ink route drawn by a pen nib, prints of archival photos, red rubber stamps, word-by-word captions.
 
@@ -8,7 +8,7 @@ You are writing `episode.json` for the history channel named in `config/channel.
 
 1. **One moment, not a topic.** Not "the story of Everest" but "11:30 a.m., 29 May 1953: fifteen minutes on top." Anchor the hook to an exact date and, when known, the hour. The channel's signature is the hour.
 2. **Hook in the first sentence.** (Long videos: see the next section.) Date and time, a named person or a concrete number, then the twist. No "Did you know", no "In this video", no "little did they know".
-3. **One question runs through the video** (why did it fail? how did the news get out? who was first?). Every beat moves it forward. Answer it before the end.
+3. **One question runs through the video** (why did it fail? how did the news get out? who was first?). Every beat moves it forward. Answer it before the end. (A Short cut from a long video answers its own small question and leaves the long video's big one open.)
 4. **Named people and exact numbers.** Prefer "Tenzing Norgay, 250 metres short" over "a climber came close".
 5. **Causal chain:** this happened, so this, which meant this. Geography and money often explain "why".
 6. **End on the most surprising sourced fact.** The last line must not repeat an earlier beat; end on the most surprising sourced fact.

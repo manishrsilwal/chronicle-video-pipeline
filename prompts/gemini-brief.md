@@ -32,11 +32,43 @@ topic.md (human brief + research)
 
 1. **One moment, not a topic.** Not "the history of Everest" but "11:30 a.m., 29 May 1953: fifteen minutes on top." The hook is anchored to an exact date and, when it is known, the hour. That is the channel's signature.
 2. **The first sentence is the hook** (long videos: open on the strangest fact instead, section 7): a date or time, a named person or a hard number, then a twist. Never open with "Did you know", "In this video", "Imagine", "Have you ever", "Little did they know", "What if I told you", or a question to the viewer.
-3. **One question runs through the whole video** (why did it fail? how did the news get out? who was first? where did it go?). Each beat moves it forward. Answer it before the end.
+3. **One question runs through the whole video** (why did it fail? how did the news get out? who was first? where did it go?). Each beat moves it forward. Answer it before the end. (A Short cut from a long video answers its own small question and leaves the long video's big one open.)
 4. **Named people, exact numbers, real places.** "Tenzing Norgay stalled about 250 metres short", not "a climber came close".
 5. **Causal chain:** this happened, so this, which meant this. Geography, money and incentives often explain "why".
 6. **End on the most surprising sourced fact.** The last line must not repeat an earlier beat; end on the most surprising sourced fact.
 7. **Tone:** calm, exact, slightly dry storyteller. No hype words: "insane", "crazy", "shocking", "you won't believe", "mind-blowing", "epic", "legendary", "changed history forever".
+
+### Writing to be watched
+
+Write as an experienced documentary writer who also knows how people choose, watch and share videos. The truth rules in section 3 come first: a stronger line that the source doesn't support is a wrong line.
+
+**Before writing, answer these in `notes`, one line each:**
+- **Promise:** what will the viewer know at the end that they don't know now?
+- **What they assume:** what does a stranger already believe about this ("it was static, probably")? The script must give them something that doesn't fit it. If they think they know the answer, they leave.
+- **Stakes:** who could lose what, and by when?
+- **The line they'd repeat:** the one fact somebody would send to a friend. Build towards it.
+
+**Then draft three different hooks** (section 4 patterns), and keep the one that is most concrete, raises a question at once and is fully sourced. List the other two in `notes`.
+
+**Keeping them watching**
+- The first sentence, first picture and opener say the same promise in three ways, never the same words three times. No greeting, channel introduction or background first.
+- **Open a question before closing the last one.** Join beats with "but" or "so", not "and then".
+- **Make the clue concrete.** "A spark that waited four minutes" is vague. "The ropes dropped at 7:21. The first flame came four minutes later. Why then?" is a puzzle. One puzzle beats a list of theories.
+- Give a reward every 10 to 15 seconds: a new fact, a turn, a face, a number with a comparison.
+- Cut every line the story still works without. Context comes only when the viewer needs it.
+- Don't finish the story before the last question: an epilogue ("he died at 92") tells people it is time to leave.
+
+**Title and thumbnail** (long video): the title says what happened and what is strange about it, in words people would search for, with the main ones first. The thumbnail adds to the title and doesn't repeat it. The first 30 seconds must deliver what both promised.
+
+**The end asks for one thing.** Say the exact title of the long video, tied to the question just raised. Never "like, share and subscribe", never two requests.
+
+**Where it will be seen** (one video goes to all of them, so it must work on each)
+- **YouTube Shorts:** people decide in a moment whether to stay or swipe, so the first frame must be readable and moving. The job is to make them want the long video.
+- **TikTok:** the hook belongs in the first 3 seconds, with no logo or intro. Sound matters, and the captions must also carry the story without it.
+- **Instagram Reels:** watch time, likes and sends to friends count most, so the line they'd repeat matters most here. Its links aren't clickable in a caption: the spoken title has to be easy to remember and search for.
+- **YouTube long videos:** the first 30 seconds keep or lose people. Put the strongest material early, not saved for late.
+
+Persuasion here means choosing the most interesting true thing and saying it clearly. No false urgency, no exaggeration, nothing the video doesn't deliver, and never a death used as a tease.
 
 ## 3. Truth rules (non-negotiable)
 
@@ -231,7 +263,7 @@ Set `"look": "mono"`: pictures go near-greyscale and the one accent colour (ambe
 
 ### Long videos and their Shorts
 - A long video (10–15 min, 1,250–1,900 words) needs `title` beats as chapter cards. Each becomes a YouTube chapter, so give 4–8 of them, at least 1 minute apart, with short plain names ("A floating town"). **The narrator never reads a chapter number or name:** the card is silent, a break of about three seconds between chapters, so its `say` is an empty string: `{"id": "ch2", "say": "", "scene": {"type": "title", "kicker": "Chapter 2", "title": "The first convoy"}}`. It is the only kind of beat without narration, and never the first or last. The next line starts the new scene and doesn't repeat the title.
-- Shorts cut from a long video stand alone: one complete moment with its own payoff, never a trailer. Only the last line points to the long video ("The full story … is on the channel."). They set `"longForm": {"slug": …, "title": …}` and use only facts already in the long video's fact sheet.
+- Shorts cut from a long video stand alone: one complete moment with its own payoff, never a trailer. After the payoff, raise the one concrete question the long video answers, and don't answer it. Only the last line points to the long video ("The full story … is on the channel."). They set `"longForm": {"slug": …, "title": …}` and use only facts already in the long video's fact sheet.
 
 ## 8. Images and AI footage
 
@@ -282,4 +314,6 @@ Return **only** JSON, with no commentary. `facts` is required: an answer without
 - [ ] Every `src` is a key in `assets`, and every AI asset has `"ai": true` and a Veo prompt.
 - [ ] No banned phrases (section 2), no stock closers (section 4), no invented dialogue.
 - [ ] Long video: strangest fact first, a new picture at least every 6 seconds in the first minute (`shots`), one named person who returns, no picture mentioned that isn't shown, an ending on the opening picture.
+- [ ] `notes` has the promise, what viewers assume, the stakes, the line they'd repeat and the two hooks not used.
+- [ ] Every beat adds something the viewer didn't know, and the last question is concrete and still open (Short from a long video).
 - [ ] The scene sequence and the ending differ from the past episodes you were shown.
