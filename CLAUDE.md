@@ -20,6 +20,12 @@ This folder turns a researched topic into a finished history video, rendered as 
 6. `npm run align -- <slug> --estimate` then `npm run stills -- <slug>` and look at `out/storyboard-*.jpg` before voicing. Fix overlaps or empty frames.
 7. Tell the user to verify FACTS.md and run `npm run voice`, `npm run align`, `npm run render` (or `npm run all`).
 
+8. **Review cheap, render the final once.** Script → storyboard (`stills`) → draft → viewer test → the user's yes → full render → upload.
+   - Draft: `npm run render -- <slug> --draft`. Only some scenes changed: `--draft --only=beat1,beat2` (seconds, not minutes).
+   - Viewer test, for every Short before it is shown for approval: `npm run viewer -- <slug>` (a draft will do), then read `out/VIEWER.md`. Below 7/10, fix what the viewers agree on (usually: the Short answers its own question, a picture or label gives the answer away, or the ending promises nothing) and test again. Tell the user the score. It is an opinion: never change a sourced fact because of it.
+   - A fix after the final render: `npm run render -- <slug> --only=beat1` swaps just those scenes into the finished video (picture changes only; if the narration or its timing changed, render it all). `--sound` redoes only the sound.
+   - The final file still gets a look at full size before uploading: small text, sharpness, loudness.
+
 ## Rules
 - Episode and channel files (episodes/, config/channel.json, queue.json, logo, outro) never go into the engine repo: save them with `sh tools/channel.sh save`. `tools/engine-guard.sh` hooks refuse them; never bypass with `--no-verify`.
 - Never invent quotes, dialogue or numbers. If a fact can't be sourced, cut it.

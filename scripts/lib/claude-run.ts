@@ -33,7 +33,7 @@ export const runClaude = (prompt: string, opts: {tools?: string[]; model?: strin
     const cwd = fs.mkdtempSync(path.join(os.tmpdir(), 'chronicle-claude-')); // empty folder: no project files, no CLAUDE.md
     const env = {...process.env};
     if (!c.useApiKey) delete env.ANTHROPIC_API_KEY; // use the Claude plan's login, never a stray pay-as-you-go key
-    const denied = ALL_TOOLS.split(',').filter((t) => !tools.includes(t));
+    const denied = ALL_TOOLS.split(',').filter((t) => !tools.some((x) => x === t || x.startsWith(`${t}(`))) // "Read(//folder/**)" allows Read, there only;
     const args = ['-p', '--output-format', 'json', '--max-turns', String(opts.maxTurns ?? (tools.length ? c.maxTurns : 3)), '--disallowedTools', denied.join(','), '--strict-mcp-config',
       // user settings bring the user's plugins and hooks, which add chat-style notes to replies that must be pure JSON (login is unaffected)
       '--setting-sources', 'project'];

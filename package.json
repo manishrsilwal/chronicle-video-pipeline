@@ -33,7 +33,8 @@
     "social": "tsx scripts/cli.ts social",
     "social-auth": "tsx scripts/cli.ts social-auth",
     "social-debug": "tsx scripts/cli.ts social-debug",
-    "recon": "tsx scripts/cli.ts recon"
+    "recon": "tsx scripts/cli.ts recon",
+    "viewer": "tsx scripts/cli.ts viewer"
   },
   "dependencies": {
     "@google/genai": "3.12.0",

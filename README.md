@@ -147,7 +147,11 @@ The voice is set in `config/channel.json` (`voiceName`, default `Enzo`). Library
 
 Using audio you made in AI Studio, or your own recording? `npm run voice -- <slug> --file "~/Downloads/Generated Audio.wav"`. The audio has to follow the script; `align` warns you if it doesn't.
 
-Quick look before a full render: `npm run render -- <slug> --short --draft` (half resolution, fast).
+### Checking before the full render
+- `npm run render -- <slug> --draft`: the whole video at half size. Slow long videos stay slow, so use the next one while you're changing things.
+- `npm run render -- <slug> --draft --only=ropes,tail`: just those beats → `out/<slug>-<format>-draft-part.mp4`.
+- `npm run viewer -- <slug>`: three first-time viewers (headless Claude, no project knowledge) react to the Short, or its draft, and say 0–10 how much they want the full video; their searches are run on YouTube. → `out/VIEWER.md`. Aim for 7. Automatic runs do it for every Short.
+- `npm run render -- <slug> --only=ropes`: after a full render, renders just those beats and puts them into the finished video. The narration timing must be unchanged, and it needs a full `ffmpeg` (`brew install ffmpeg`).
 
 ## What you get in `episodes/<slug>/out/`
 - `<slug>-short.mp4` 1080×1920 and `<slug>-wide.mp4` 1920×1080, H.264, AAC 320k, voice at about −16 LUFS

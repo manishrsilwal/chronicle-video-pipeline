@@ -10,6 +10,9 @@ export const beatWindows = (timings: Timings) =>
     return {start, end};
   });
 
+/** the first frame of every beat, then the video's length */
+export const beatFrames = (timings: Timings, fps: number, total: number) => [...beatWindows(timings).map((w) => Math.round(w.start * fps)), total];
+
 /** every picture in a beat: its scene, then its shots. The key names one of them ("open", "open#1") */
 export const scenesOf = (b: Beat): {key: string; scene: Scene}[] => [{key: b.id, scene: b.scene}, ...(b.shots ?? []).map((s, i) => ({key: `${b.id}#${i + 1}`, scene: s.scene as Scene}))];
 

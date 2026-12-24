@@ -28,7 +28,10 @@
  *   npm run voices -- [search]                   list Gemini voices (prebuilt + library), e.g. npm run voices -- Enzo
  *   npm run align  -- <slug> [--estimate]        word timings with whisper.cpp (first run downloads it)
  *   npm run check  -- <slug>                     lint the episode before rendering
+ *   npm run render -- <slug> --draft --only=ropes,tail   a quick look at just these beats → out/<slug>-<format>-draft-part.mp4
+ *   npm run render -- <slug> --only=ropes,tail   render just these beats and put them into the finished video (same narration timing)
  *   npm run render -- <slug> --sound           redo only the sound (new music or levels) on the finished video
+ *   npm run viewer -- <slug>                   three first-time viewers react to the finished Short: would they go to the full video?
  *   npm run stills -- <slug>                     one frame per beat, both formats, for a quick look
  *   npm run recon -- <slug> <asset> [--stills]   render a code-drawn reconstruction for its beat (sh tools/cinematic-setup.sh once)
  *   npm run render -- <slug> [--short|--wide] [--draft]   (long videos also get out/thumbnail.jpg)
@@ -49,7 +52,7 @@ import {EpisodeSchema} from './lib/schema';
 import {assetFiles, cmdRecon} from './lib/recon';
 import {capturePage, govPage} from './lib/page';
 import {HOLD, MAX_SHOWS, repeats, slowSpots} from './lib/pace';
-import {beatWindows, scenesOf, shotWindows} from '../src/timeline';
+import {beatFrames, beatWindows, scenesOf, shotWindows} from '../src/timeline';
 import {makeAt, runAt} from '../src/anim';
 import {openerProblem} from '../src/labels';
 import type {Credit, Episode, EpisodeProps, Format, Timings} from '../src/types';
@@ -613,6 +616,11 @@ const cmdThumbnail = async () => {
   log('thumbnail set on YouTube');
 };
 
+const countFrames = (file: string) => {
+  const r = spawnSync('npx', ['remotion', 'ffmpeg', '-hide_banner', '-i', file, '-map', '0:v', '-c', 'copy', '-f', 'null', '-'], {cwd: ROOT, encoding: 'utf8'});
+  return Number([...(r.stderr + r.stdout).matchAll(/frame=\s*(\d+)/g)].at(-1)?.[1] ?? 0);
+};
+
 const cmdRender = async () => {
   const slug = need();
   if (cmdCheck(slug) && !flags.has('--anyway')) throw new Error('fix the problems above (or pass --anyway)');
@@ -621,39 +629,82 @@ const cmdRender = async () => {
   const serveUrl = await bundleOnce();
   const {renderMedia, selectComposition} = await import('@remotion/renderer');
   const draft = flags.has('--draft') || process.env.CHRONICLE_DRAFT === '1';
+  const only = rest.find((a) => a.startsWith('--only='))?.slice(7).split(',');
+  const ids = readEpisode(slug).beats.map((b) => b.id), unknown = only?.filter((id) => !ids.includes(id));
+  if (unknown?.length) throw new Error(`--only: no beat called ${unknown.join(', ')} (beats: ${ids.join(', ')})`);
   for (const format of formats) {
     const inputProps = propsFor(slug, format);
     const id = format === 'short' ? 'Short' : 'Wide';
     const composition = await selectComposition({serveUrl, id, inputProps, browserExecutable});
     const out = path.join(outDir(slug), `${slug}-${format}${draft ? '-draft' : ''}.mp4`);
+    const newSound = async (file: string) => {
+      const aac = file.replace(/\.mp4$/, '.aac'), next = file.replace(/\.mp4$/, '.new.mp4');
+      await renderMedia({composition, serveUrl, codec: 'aac', outputLocation: aac, inputProps, browserExecutable, audioBitrate: '320k'});
+      ffmpeg(['-i', file, '-i', aac, '-map', '0:v', '-map', '1:a', '-c', 'copy', '-movflags', '+faststart', next]);
+      fs.renameSync(next, file), fs.unlinkSync(aac);
+    };
+    // every beat starts on a keyframe, so --only can later swap one without re-encoding the rest
+    const cuts = beatFrames(inputProps.timings, channel.fps, composition.durationInFrames), cutsFile = out.replace(/\.mp4$/, '.cuts.json');
+    const video = {
+      composition, serveUrl, codec: 'h264' as const, inputProps, browserExecutable, crf: draft ? 28 : 16, scale: draft ? 0.5 : 1, audioBitrate: '320k' as const, colorSpace: 'bt709' as const, x264Preset: draft ? ('veryfast' as const) : ('medium' as const),
+    };
+    if (only) {
+      const fresh = !draft && fs.existsSync(out) && fs.existsSync(cutsFile) && JSON.stringify(readJson(cutsFile)) === JSON.stringify(cuts);
+      if (!draft && !fresh) throw new Error('--only needs a finished video with the same narration timing, rendered since --only exists: run a full render (or add --draft for a quick look)');
+      const tmp = fs.mkdtempSync(path.join(outDir(slug), 'only-'));
+      try {
+        const parts: string[] = [];
+        for (const [i, id] of ids.entries()) {
+          if (!only.includes(id)) continue;
+          parts[i] = path.join(tmp, `new-${String(i).padStart(3, '0')}.mp4`);
+          await renderMedia({...video, muted: !draft, frameRange: [cuts[i], cuts[i + 1] - 1], outputLocation: parts[i]});
+          log(`beat ${id}: ${((cuts[i + 1] - cuts[i]) / channel.fps).toFixed(1)} s rendered`);
+        }
+        const join = (files: string[], to: string) => {
+          fs.writeFileSync(path.join(tmp, 'list.txt'), files.map((f) => `file '${path.basename(f)}'`).join('\n'));
+          ffmpeg(['-f', 'concat', '-safe', '0', '-i', path.join(tmp, 'list.txt'), '-c', 'copy', to]);
+        };
+        if (draft) {
+          const part = out.replace(/\.mp4$/, '-part.mp4');
+          join(parts.filter(Boolean), part);
+          log(`→ ${path.relative(ROOT, part)}`);
+          continue;
+        }
+        // Remotion's own ffmpeg can't split: this needs the full one on PATH, like the storyboard
+        const split = spawnSync('ffmpeg', ['-loglevel', 'error', '-i', out, '-an', '-c', 'copy', '-f', 'segment', '-segment_frames', cuts.slice(1, -1).join(','), '-reset_timestamps', '1', path.join(tmp, 'old-%03d.mp4')], {encoding: 'utf8'});
+        if (split.status !== 0) throw new Error(`could not split the finished video (brew install ffmpeg?): ${split.stderr ?? split.error?.message}`);
+        const old = fs.readdirSync(tmp).filter((f) => f.startsWith('old-')).sort();
+        if (old.length !== ids.length) throw new Error(`the finished video split into ${old.length} parts, not ${ids.length}: run a full render`);
+        const joined = path.join(tmp, 'joined.mp4');
+        join(old.map((f, i) => parts[i] ?? path.join(tmp, f)), joined);
+        const n = countFrames(joined);
+        if (n !== composition.durationInFrames) throw new Error(`the joined video has ${n} frames, not ${composition.durationInFrames}: the finished video is unchanged, run a full render`);
+        await newSound(joined);
+        fs.renameSync(joined, out);
+        log(`→ ${path.relative(ROOT, out)} (${only.join(', ')} replaced)`);
+      } finally {
+        fs.rmSync(tmp, {recursive: true, force: true});
+      }
+      continue;
+    }
     if (flags.has('--sound')) {
       if (!fs.existsSync(out)) throw new Error('--sound needs a finished render to put the new sound on');
-      const aac = out.replace(/\.mp4$/, '.aac'), next = out.replace(/\.mp4$/, '.new.mp4');
-      await renderMedia({composition, serveUrl, codec: 'aac', outputLocation: aac, inputProps, browserExecutable, audioBitrate: '320k'});
-      ffmpeg(['-i', out, '-i', aac, '-map', '0:v', '-map', '1:a', '-c', 'copy', '-movflags', '+faststart', next]);
-      fs.renameSync(next, out), fs.unlinkSync(aac);
+      await newSound(out);
       log(`new sound on ${path.relative(ROOT, out)}; the picture is untouched`);
       continue;
     }
     let last = -1;
     await renderMedia({
-      composition,
-      serveUrl,
-      codec: 'h264',
+      ...video,
       outputLocation: out,
-      inputProps,
-      browserExecutable,
-      crf: draft ? 28 : 16,
-      scale: draft ? 0.5 : 1,
-      audioBitrate: '320k',
-      colorSpace: 'bt709',
-      x264Preset: draft ? 'veryfast' : 'medium',
+      ffmpegOverride: ({args}) => (args.includes('libx264') ? [...args.slice(0, -1), '-force_key_frames', cuts.slice(0, -1).map((f) => (f / channel.fps).toFixed(4)).join(','), args.at(-1)!] : args),
       onProgress: ({progress}) => {
         const p = Math.floor(progress * 20);
         if (p !== last) (last = p), process.stdout.write(`\r  ${id}: ${'█'.repeat(p)}${'·'.repeat(20 - p)} ${Math.round(progress * 100)}%`);
       },
     });
     process.stdout.write('\n');
+    writeJson(cutsFile, cuts);
     log(`→ ${path.relative(ROOT, out)}`);
     if (format === 'wide' && !draft) await renderThumb(slug, serveUrl);
   }
@@ -810,6 +861,7 @@ const cmdReview = async () => {
 };
 
 const run: Record<string, () => unknown> = {
+  viewer: async () => void (await (await import('./lib/viewer')).viewerTest(need())),
   recon: () => cmdRecon(need(), args[1] ?? (() => { throw new Error('usage: npm run recon -- <slug> <asset> [--stills] [--short|--wide]'); })(), {stills: flags.has('--stills'), formats: flags.has('--short') ? ['short'] : flags.has('--wide') ? ['wide'] : undefined}),
   'social-debug': async () => (await import('./lib/social')).debugInstagram(args[0]), social: cmdSocial, 'social-auth': cmdSocialAuth, review: cmdReview, auto: cmdAuto, queue: cmdQueue, next: cmdNext, upload: cmdUpload, publish: cmdPublish, 'youtube-auth': cmdYoutubeAuth, cutdowns: cmdCutdowns, 'import-shorts': cmdImportShorts, describe: cmdDescribe, brief: cmdBrief, import: cmdImport, voices: cmdVoices, new: cmdNew, script: cmdScript, images: cmdImages, voice: cmdVoice, align: cmdAlign, check: () => cmdCheck(), render: cmdRender, thumbnail: cmdThumbnail, stills: cmdStills, studio: cmdStudio, all: cmdAll};
 if (!run[cmd]) {

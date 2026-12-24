@@ -12,6 +12,7 @@ import {claudeSpent, claudeSpentBy} from './lib/claude-run';
 import type {Episode} from '../src/types';
 import type {GeminiAnswer} from './lib/gemini';
 import type {Verdict} from './lib/grounded';
+import {viewerTest, WANT} from './lib/viewer';
 
 export type Steps = {
   writeAnswer: (slug: string, ans: GeminiAnswer, mkdir?: boolean) => Promise<void>;
@@ -329,6 +330,16 @@ ${(await import('./lib/sources')).packText(gr.loadPack(slug))}`
     }
   }
 
+  // would a first-time viewer go to the full video? An opinion for the report; it never stops a run
+  const wants: Record<string, string> = {};
+  for (const s of format === 'wide' ? shortSlugs : [slug]) {
+    try {
+      wants[s] = `${await viewerTest(s)}/10`;
+    } catch (e) {
+      wants[s] = `not run: ${(e as Error).message}`;
+    }
+  }
+
   // 7. private upload
   const uploaded: Record<string, string> = {};
   if (opts.upload !== false) {
@@ -384,6 +395,8 @@ ${(await import('./lib/sources')).packText(gr.loadPack(slug))}`
       ...verdicts.filter((v) => v.wikiOnly).map((v) => `- **Wikipedia only**: ${v.claim}`),
     ].join('\n') ||
       '- Every claim was confirmed by a source. Open 3 random rows in FACTS.md and click their links.',
+    '',
+    `## Viewer test (aim for ${WANT}/10; details in each Short's out/VIEWER.md)\n${Object.entries(wants).map(([s, w]) => `- ${s}: ${w}`).join('\n') || '- no Shorts'}`,
     '',
     `## Shorts\n${shortSlugs.length ? shortSlugs.map((s) => `- ${s}`).join('\n') + '\n\nAfter publishing: in YouTube Studio set each Short\'s Related video to the long video (the API cannot set it).' : '- none'}`,
     '',
