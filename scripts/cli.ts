@@ -28,6 +28,7 @@
  *   npm run voices -- [search]                   list Gemini voices (prebuilt + library), e.g. npm run voices -- Enzo
  *   npm run align  -- <slug> [--estimate]        word timings with whisper.cpp (first run downloads it)
  *   npm run check  -- <slug>                     lint the episode before rendering
+ *   npm run render -- <slug> --sound           redo only the sound (new music or levels) on the finished video
  *   npm run stills -- <slug>                     one frame per beat, both formats, for a quick look
  *   npm run recon -- <slug> <asset> [--stills]   render a code-drawn reconstruction for its beat (sh tools/cinematic-setup.sh once)
  *   npm run render -- <slug> [--short|--wide] [--draft]   (long videos also get out/thumbnail.jpg)
@@ -619,6 +620,15 @@ const cmdRender = async () => {
     const id = format === 'short' ? 'Short' : 'Wide';
     const composition = await selectComposition({serveUrl, id, inputProps, browserExecutable});
     const out = path.join(outDir(slug), `${slug}-${format}${draft ? '-draft' : ''}.mp4`);
+    if (flags.has('--sound')) {
+      if (!fs.existsSync(out)) throw new Error('--sound needs a finished render to put the new sound on');
+      const aac = out.replace(/\.mp4$/, '.aac'), next = out.replace(/\.mp4$/, '.new.mp4');
+      await renderMedia({composition, serveUrl, codec: 'aac', outputLocation: aac, inputProps, browserExecutable, audioBitrate: '320k'});
+      ffmpeg(['-i', out, '-i', aac, '-map', '0:v', '-map', '1:a', '-c', 'copy', '-movflags', '+faststart', next]);
+      fs.renameSync(next, out), fs.unlinkSync(aac);
+      log(`new sound on ${path.relative(ROOT, out)}; the picture is untouched`);
+      continue;
+    }
     let last = -1;
     await renderMedia({
       composition,

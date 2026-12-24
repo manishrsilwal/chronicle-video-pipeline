@@ -17,4 +17,5 @@ episodes/*
 !episodes/everest-1953/
 public/brand/icon.png
 public/brand/outro/
+public/brand/music/channel/
 scripts/lib/models.fixture.json

@@ -16,9 +16,9 @@ case "$1" in
   save)
     msg=${2:-"update channel files"}
     list=$(mktemp)
-    for f in config/channel.json queue.json scripts/lib/models.fixture.json public/brand/icon.png public/brand/outro \
+    for f in config/channel.json queue.json scripts/lib/models.fixture.json public/brand/icon.png public/brand/outro public/brand/music/channel \
              episodes/[!_]*/*.json episodes/[!_]*/*.md episodes/[!_]*/script.txt episodes/[!_]*/img episodes/[!_]*/video \
-             episodes/[!_]*/recon/*/*.py episodes/[!_]*/recon/*/*.json; do
+             episodes/[!_]*/recon/*.py episodes/[!_]*/recon/*/*.py episodes/[!_]*/recon/*/*.json; do
       [ -e "$f" ] || continue
       git ls-files --error-unmatch "$f" >/dev/null 2>&1 && continue   # the engine's own sample, not the channel's
       echo "$f" >> "$list"

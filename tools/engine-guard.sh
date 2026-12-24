@@ -7,7 +7,7 @@ cd "$(git rev-parse --show-toplevel)" || exit 1
 
 # The only episodes the engine may carry: the template and the built-in sample.
 blocked() {
-  grep -E '^(episodes/|config/channel\.json$|queue\.json$|scripts/lib/models\.fixture\.json$|public/brand/icon\.png$|public/brand/outro)' |
+  grep -E '^(episodes/|config/channel\.json$|queue\.json$|scripts/lib/models\.fixture\.json$|public/brand/icon\.png$|public/brand/(outro|music/channel))' |
     grep -vE '^episodes/(_template|everest-1953)/'
 }
 
