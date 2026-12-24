@@ -4,8 +4,6 @@
 
 ![Six frames from finished videos: 3D reconstructions of the Hindenburg, sea mines, and a diagram of a ship in a minefield](docs/frames.jpg)
 
-**[Try the fact check](https://manishrajsilwal.xyz/lab/)** in your browser, or read [how it's built](https://manishrajsilwal.xyz/lab/chronicle/).
-
 It runs the YouTube channel [Scribe of the Hour](https://www.youtube.com/@ScribeOfTheHour). Videos made with it:
 
 <!-- videos -->
