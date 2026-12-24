@@ -43,7 +43,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import {spawnSync} from 'node:child_process';
 import {
-  ROOT, buildTimings, channel, epDir, estimateWords, ffmpeg, isSilent, loadEnv, log, narrationText, toneCfg, openPauses, outDir, padWav, pauseOf, readEpisode, readJson, scriptWords, splitWords, toSrt, ttsMismatch, warn, wavDuration, wordCount, writeJson, alignWords, nrm, silences, snapToSilences,
+  ROOT, buildTimings, channel, epDir, estimateWords, ffmpeg, isSilent, loadEnv, log, narrationText, toneCfg, openPauses, outDir, padWav, pauseOf, readEpisode, readJson, scriptWords, splitWords, toSrt, ttsMismatch, warn, wavDuration, wordCount, writeJson, alignWords, nrm, silences, snapToSilences, spokenTag,
   targetFor,
   toneOf,
   wpmOf,
@@ -444,6 +444,8 @@ const cmdAlign = async () => {
       else (rec[rec.length - 1].text += txt), (rec[rec.length - 1].b = b);
     }
   const dur = wavDuration(wav);
+  const tag = spokenTag(ep, rec);
+  if (tag) throw new Error(`the voice reads a tag aloud ("${tag.text}") at ${tag.at.toFixed(1)} s: run npm run voice again, or cut it out of narration.wav`);
   const quiet = silences(wav);
   const words = snapToSilences(alignWords(ep, rec, dur), quiet, dur);
   const matched = words.filter((w) => rec.some((r) => nrm(r.text) === nrm(w.w))).length;

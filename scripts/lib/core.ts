@@ -135,12 +135,23 @@ export const estimateWords = (ep: Episode, dur: number): Word[] => {
   });
 };
 
+const NUMBER = /^(a|and|oh|zero|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|(thir|four|fif|six|seven|eigh|nine)teen|(twen|thir|for|fif|six|seven|eigh|nine)ty|hundred|thousand|million|billion)$/;
+const isNumber = (w: string) => w.toLowerCase().split(/[-–]/).every((p) => NUMBER.test(p.replace(/[^a-z]/g, '')));
+
+/** a voice tag read aloud ("long pause") instead of obeyed: when it was said, or null */
+export const spokenTag = (ep: Episode, rec: {text: string; a: number}[]) => {
+  const said = new Set(scriptWords(ep).map((x) => nrm(x.w)));
+  const i = rec.findIndex((r, k) => nrm(r.text) === 'pause' && !said.has('pause') && ['short', 'medium', 'long'].includes(nrm(rec[k - 1]?.text ?? '')));
+  return i < 0 ? null : {text: `${rec[i - 1].text} ${rec[i].text}`, at: rec[i - 1].a};
+};
+
 /** align recognised words (with times) to the script words; unmatched script words are interpolated */
 export const alignWords = (ep: Episode, rec: {text: string; a: number; b: number}[], dur: number): Word[] => {
   const sw = scriptWords(ep);
   const S = sw.map((x) => nrm(x.w)), R = rec.map((x) => nrm(x.text));
   const n = S.length, m = R.length;
-  const sim = (a: string, b: string) => (a === b ? 2 : a && b && (a.startsWith(b) || b.startsWith(a)) ? 1 : /^\d+$/.test(a) && /[a-z]/.test(b) ? 0 : -1);
+  const num = sw.map((x) => isNumber(x.w));
+  const sim = (a: string, b: string, i: number) => (a === b ? 2 : a && b && (a.startsWith(b) || b.startsWith(a)) ? 1 : (/^\d+$/.test(a) && /[a-z]/.test(b)) || (/^\d+$/.test(b) && num[i]) ? 0 : -1);
   const G = -0.6;
   const D = Array.from({length: n + 1}, () => new Float32Array(m + 1));
   const P = Array.from({length: n + 1}, () => new Uint8Array(m + 1));
@@ -148,7 +159,7 @@ export const alignWords = (ep: Episode, rec: {text: string; a: number; b: number
   for (let j = 1; j <= m; j++) (D[0][j] = j * G), (P[0][j] = 2);
   for (let i = 1; i <= n; i++)
     for (let j = 1; j <= m; j++) {
-      const d = D[i - 1][j - 1] + sim(S[i - 1], R[j - 1]), u = D[i - 1][j] + G, l = D[i][j - 1] + G;
+      const d = D[i - 1][j - 1] + sim(S[i - 1], R[j - 1], i - 1), u = D[i - 1][j] + G, l = D[i][j - 1] + G;
       if (d >= u && d >= l) (D[i][j] = d), (P[i][j] = 0);
       else if (u >= l) (D[i][j] = u), (P[i][j] = 1);
       else (D[i][j] = l), (P[i][j] = 2);
@@ -157,12 +168,23 @@ export const alignWords = (ep: Episode, rec: {text: string; a: number; b: number
   for (let i = n, j = m; i > 0 || j > 0; ) {
     const p = P[i][j];
     if (i > 0 && j > 0 && p === 0) {
-      if (sim(S[i - 1], R[j - 1]) >= 0) match[i - 1] = j - 1;
+      if (sim(S[i - 1], R[j - 1], i - 1) >= 0) match[i - 1] = j - 1;
       i--, j--;
     } else if (i > 0 && (j === 0 || p === 1)) i--;
     else j--;
   }
   const out: Word[] = sw.map(({w, beat}, i) => ({w, beat, a: match[i] !== null ? rec[match[i]!].a : NaN, b: match[i] !== null ? rec[match[i]!].b : NaN}));
+  // whisper hears "seven twenty-five" as one word, "7.25": share its time out over the script's words
+  for (let i = 0; i < n; i++) {
+    if (match[i] === null || !/^\d+$/.test(R[match[i]!]) || !isNumber(sw[i].w)) continue;
+    let lo = i, hi = i;
+    const free = (k: number) => k >= 0 && k < n && match[k] === null && sw[k].beat === sw[i].beat && isNumber(sw[k].w);
+    while (free(lo - 1)) lo--;
+    while (free(hi + 1)) hi++;
+    const {a, b} = rec[match[i]!], len = (k: number) => S[k].length, all = S.slice(lo, hi + 1).join('').length;
+    for (let k = lo, t = a; k <= hi; k++) (out[k].a = t), (t += ((b - a) * len(k)) / all), (out[k].b = t);
+    i = hi;
+  }
   // fill gaps by interpolating between known neighbours
   for (let i = 0; i < n; i++) {
     if (!isNaN(out[i].a)) continue;

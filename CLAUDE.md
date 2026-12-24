@@ -24,7 +24,7 @@ This folder turns a researched topic into a finished history video, rendered as 
    - Draft: `npm run render -- <slug> --draft`. Only some scenes changed: `--draft --only=beat1,beat2` (seconds, not minutes).
    - Viewer test, for every Short before it is shown for approval: `npm run viewer -- <slug>` (a draft will do), then read `out/VIEWER.md`. Below 7/10, fix what the viewers agree on (usually: the Short answers its own question, a picture or label gives the answer away, or the ending promises nothing) and test again. Tell the user the score. It is an opinion: never change a sourced fact because of it.
    - A fix after the final render: `npm run render -- <slug> --only=beat1` swaps just those scenes into the finished video (picture changes only; if the narration or its timing changed, render it all). `--sound` redoes only the sound.
-   - The final file still gets a look at full size before uploading: small text, sharpness, loudness.
+   - The final file still gets a look at full size before uploading: small text, sharpness, loudness. Transcribe its sound too and compare it with the script: a voice tag can be read aloud, and `align` only catches "… pause".
 
 ## Rules
 - Episode and channel files (episodes/, config/channel.json, queue.json, logo, outro) never go into the engine repo: save them with `sh tools/channel.sh save`. `tools/engine-guard.sh` hooks refuse them; never bypass with `--no-verify`.
