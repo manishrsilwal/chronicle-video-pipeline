@@ -51,6 +51,7 @@ import {capturePage, govPage} from './lib/page';
 import {HOLD, MAX_SHOWS, repeats, slowSpots} from './lib/pace';
 import {beatWindows, scenesOf, shotWindows} from '../src/timeline';
 import {makeAt, runAt} from '../src/anim';
+import {openerProblem} from '../src/labels';
 import type {Credit, Episode, EpisodeProps, Format, Timings} from '../src/types';
 
 loadEnv();
@@ -464,6 +465,9 @@ const cmdCheck = (slugArg?: string) => {
   const fm = ep.formats ?? ['short', 'wide'];
   const maxShort = targetFor('short', toneOf(ep)).maxWords;
   if (fm.includes('short') && n > maxShort) warn(`too long for a ${toneOf(ep)} Short (${n} words): trim to ${maxShort}, or set "formats": ["wide"]`);
+  const badOpener = openerProblem(ep.opener);
+  if (badOpener) err(`opener: ${badOpener}`);
+  if (fm.includes('short') && !ep.opener) warn('no opener: the Short starts without its big opening line, so the first second gives no reason to stay');
   ep.beats.forEach((b, i) => {
     if (ttsMismatch(b)) err(`beat ${i + 1} (${b.id}): tts must be say word for word plus <tags>; it is not`);
     if (b.tts && /\[[^\]]*\]/.test(b.tts)) err(`beat ${i + 1} (${b.id}): tts uses [square] tags; this voice model wants <angle> tags ([…] marks speakers)`);

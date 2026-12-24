@@ -24,6 +24,8 @@ export type BeatInfo = {
   at: (q: At | undefined, fallback: number) => number;
   layout: Layout;
   episode: Episode;
+  /** 0 while a Short's opening line is up, then 1: labels wait for it */
+  clear: number;
   /** seconds into the beat when this picture (a shot) came on */
   offset?: number;
 };

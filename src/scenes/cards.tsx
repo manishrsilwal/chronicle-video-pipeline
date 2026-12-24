@@ -32,18 +32,20 @@ const Center: React.FC<{children: React.ReactNode; style?: React.CSSProperties}>
 const mono = (keep?: boolean) => `saturate(${keep ? 0.6 : 0.12}) contrast(1.06) brightness(0.9)`;
 /** pictures inside a beat, and every picture in the muted look, cut in hard; the older look fades each one up */
 const useCut = (t: number, d: number) => {
-  const {episode, offset} = useBeat();
-  return episode.look === 'mono' || offset !== undefined ? 1 : on(t, 0, d);
+  const {episode, offset, layout, index} = useBeat();
+  // the picture is there on the first frame when an opening line stands over it
+  const opens = layout.format === 'short' && !!episode.opener && index === 0;
+  return episode.look === 'mono' || offset !== undefined || opens ? 1 : on(t, 0, d);
 };
 
 /** a few large words over the picture, which darkens as they land */
 const Big: React.FC<{big?: BigText}> = ({big}) => {
-  const {t, at, layout} = useBeat();
-  if (!big?.text) return null;
+  const {t, at, layout, clear} = useBeat();
+  if (!big?.text || clear <= 0) return null;
   const short = layout.format === 'short';
-  const t0 = at(big.at, 0.15), k = on(t, t0, 0.35);
+  const t0 = at(big.at, 0.15), k = on(t, t0, 0.35) * clear;
   if (big.title) {
-    const w = short ? 860 : 1500, slow = eo(seg(t, t0, t0 + 1.4));
+    const w = short ? 860 : 1500, slow = eo(seg(t, t0, t0 + 1.4)) * clear;
     return (
       <>
         <AbsoluteFill style={{background: 'radial-gradient(ellipse at center, rgba(6,9,14,0.55), rgba(6,9,14,0.3) 70%)', opacity: k}} />
@@ -61,7 +63,7 @@ const Big: React.FC<{big?: BigText}> = ({big}) => {
   const size = Math.min(short ? 150 : 170, (short ? 800 : 1640) / (n * 0.7));
   return (
     <>
-      <AbsoluteFill style={{background: 'rgba(6,9,14,0.6)', opacity: big.at === undefined ? 1 : k}} />
+      <AbsoluteFill style={{background: 'rgba(6,9,14,0.6)', opacity: big.at === undefined ? clear : k}} />
       <div style={{position: 'absolute', left: short ? 120 : 100, right: short ? 140 : 100, top: short ? 720 : big.up ? 270 : 530, textAlign: 'center', fontFamily: F.sans, color: '#fff', textShadow: '0 4px 40px rgba(0,0,0,0.7)', opacity: k, transform: `translateY(-50%) scale(${1 + Math.max(0, t - t0) * 0.006})`}}>
         {big.small && <div style={{fontWeight: 600, fontSize: short ? 38 : 50, letterSpacing: short ? 5 : 9, marginBottom: 14}}>{big.small.toUpperCase()}</div>}
         <div style={{fontWeight: 850, fontSize: size, lineHeight: 1, letterSpacing: -2, color: big.accent ? C.amber : '#fff'}}>{big.text.toUpperCase()}</div>
@@ -108,7 +110,7 @@ export const Count: React.FC<{scene: CountScene}> = ({scene}) => {
         {scene.label.toUpperCase()}
       </div>
       {scene.sub && (
-        <div style={{marginTop: 14, fontFamily: F.mono, fontWeight: 500, fontSize: 26, color: C.grey, textAlign: 'center', opacity: on(t, 0.9)}}>{scene.sub}</div>
+        <div style={{marginTop: 14, fontFamily: F.mono, fontWeight: 500, fontSize: layout.format === 'short' ? 36 : 26, color: C.grey, textAlign: 'center', opacity: on(t, 0.9)}}>{scene.sub}</div>
       )}
     </Center>
   );
@@ -155,7 +157,7 @@ export const Photo: React.FC<{scene: PhotoScene}> = ({scene}) => {
   const short = layout.format === 'short';
   const k = on(t, 0, 0.5);
   const maxW = short ? 640 : 820;
-  const maxH = short ? 520 : 520;
+  const maxH = short && scene.label ? 410 : 520;
   return (
     <Center>
       <div
@@ -176,11 +178,12 @@ export const Photo: React.FC<{scene: PhotoScene}> = ({scene}) => {
 };
 
 const PrintLabel: React.FC<{label: string; sub?: string; k: number; floating?: boolean; inset?: {x: number; y: number}}> = ({label, sub, k, floating, inset}) => {
-  const {layout, episode} = useBeat();
+  const {layout, episode, clear} = useBeat();
+  const short = layout.format === 'short';
   const inner = (
-    <div style={{textAlign: 'center', padding: floating ? '12px 22px' : '10px 8px 12px', opacity: k}}>
-      <div style={{fontFamily: floating ? F.sans : F.mono, fontWeight: floating ? 800 : 600, fontSize: floating ? 40 : 22, color: floating ? C.ink : C.bg, letterSpacing: floating ? 0 : 0.5}}>{label}</div>
-      {sub && <div style={{fontFamily: F.mono, fontWeight: 600, fontSize: floating ? 22 : 18, color: floating ? C.amber : C.red, marginTop: 4}}>{sub}</div>}
+    <div style={{textAlign: 'center', padding: floating ? '12px 22px' : '10px 8px 12px', opacity: floating ? k * clear : k}}>
+      <div style={{fontFamily: floating ? F.sans : F.mono, fontWeight: floating ? 800 : 600, fontSize: floating ? (short ? 48 : 40) : short ? 34 : 22, lineHeight: short ? 1.15 : undefined, textWrap: short ? 'balance' : undefined, color: floating ? C.ink : C.bg, letterSpacing: floating ? 0 : 0.5}}>{label}</div>
+      {sub && <div style={{fontFamily: F.mono, fontWeight: 600, fontSize: short ? (floating ? 34 : 30) : floating ? 22 : 18, color: floating ? C.amber : C.red, marginTop: 4}}>{sub}</div>}
     </div>
   );
   if (!floating) return inner;
@@ -189,7 +192,7 @@ const PrintLabel: React.FC<{label: string; sub?: string; k: number; floating?: b
   if (episode.look === 'mono' && layout.format === 'wide')
     return <div style={{position: 'absolute', left: inset?.x ?? 84, bottom: inset?.y ?? 70, padding: '9px 16px', background: C.plate, fontFamily: F.mono, fontWeight: 600, fontSize: 25, letterSpacing: 1.2, color: C.ink, opacity: k}}>{[label, sub].filter(Boolean).join(' · ').toUpperCase()}</div>;
   return (
-    <div style={{position: 'absolute', left: content.x + content.w / 2, top: content.y + content.h - 40, transform: 'translate(-50%, -100%)', background: C.plate, borderRadius: 4}}>
+    <div style={{position: 'absolute', left: content.x + content.w / 2, top: content.y + content.h - 40, transform: 'translate(-50%, -100%)', background: C.plate, borderRadius: 4, ...(short ? {width: 'max-content', maxWidth: content.w, opacity: clear} : {})}}>
       {inner}
     </div>
   );
@@ -206,8 +209,8 @@ export const Dossier: React.FC<{scene: DossierScene}> = ({scene}) => {
       <div style={{flexShrink: 0, background: C.paper, padding: 10, transform: `rotate(${mix(-4, -2, k)}deg) translateY(${30 * (1 - k)}px)`, opacity: k, boxShadow: '0 0 50px rgba(190,214,245,0.3), 0 18px 40px rgba(0,0,0,0.6)'}}>
         <Img src={epFile(episode, scene.src)} style={{display: 'block', width: cw, height: ch, objectFit: 'cover', filter: 'grayscale(0.2) contrast(1.05)'}} />
         <div style={{textAlign: 'center', padding: '10px 4px 6px', width: cw}}>
-          <div style={{fontFamily: F.sans, fontWeight: 800, fontSize: 28, color: C.bg, lineHeight: 1.05}}>{scene.name.toUpperCase()}</div>
-          {scene.years && <div style={{fontFamily: F.mono, fontWeight: 600, fontSize: 22, color: C.red, marginTop: 4}}>{scene.years}</div>}
+          <div style={{fontFamily: F.sans, fontWeight: 800, fontSize: short ? 36 : 28, color: C.bg, lineHeight: 1.05}}>{scene.name.toUpperCase()}</div>
+          {scene.years && <div style={{fontFamily: F.mono, fontWeight: 600, fontSize: short ? 32 : 22, color: C.red, marginTop: 4}}>{scene.years}</div>}
         </div>
       </div>
       {scene.facts && scene.facts.length > 0 && (
@@ -215,7 +218,7 @@ export const Dossier: React.FC<{scene: DossierScene}> = ({scene}) => {
           {scene.facts.slice(0, 4).map((f, i) => {
             const q = on(t, 0.6 + i * 0.45);
             return (
-              <div key={i} style={{opacity: q, transform: `translateX(${-20 * (1 - q)}px)`, fontFamily: F.mono, fontWeight: 600, fontSize: short ? 26 : 30, lineHeight: 1.25, color: i === 0 ? C.amber : C.ink, background: C.plate, padding: '4px 14px'}}>
+              <div key={i} style={{opacity: q, transform: `translateX(${-20 * (1 - q)}px)`, fontFamily: F.mono, fontWeight: 600, fontSize: short ? 36 : 30, lineHeight: 1.25, color: i === 0 ? C.amber : C.ink, background: C.plate, padding: '4px 14px'}}>
                 {f}
               </div>
             );
@@ -234,17 +237,17 @@ export const Bars: React.FC<{scene: BarsScene}> = ({scene}) => {
   const max = scene.max ?? Math.max(...scene.items.map((i) => i.value));
   return (
     <Center style={{alignItems: 'flex-start', paddingLeft: short ? 70 : 200}}>
-      {scene.title && <div style={{fontFamily: F.mono, fontWeight: 600, fontSize: 24, color: C.ink, marginBottom: 18, opacity: on(t, 0.1)}}>{scene.title.toUpperCase()}</div>}
+      {scene.title && <div style={{fontFamily: F.mono, fontWeight: 600, fontSize: short ? 36 : 24, color: C.ink, marginBottom: 18, opacity: on(t, 0.1)}}>{scene.title.toUpperCase()}</div>}
       {scene.items.map((it, i) => {
         const t0 = at(it.at, 0.3 + (i * Math.max(dur - 1.2, 1)) / scene.items.length * 0.7);
         const k = eo(seg(t, t0, t0 + 0.7));
         const col = it.dim ? C.greyDim : i === scene.items.length - 1 ? C.amber : '#E8925A';
         return (
           <div key={i} style={{marginBottom: 22, opacity: on(t, t0 - 0.05, 0.2)}}>
-            <div style={{height: short ? 70 : 64, width: full * (it.value / max) * k, background: `linear-gradient(90deg, ${C.amberDeep}, ${col})`, opacity: it.dim ? 0.6 : 1}} />
-            <div style={{display: 'flex', alignItems: 'baseline', gap: 18, marginTop: 8}}>
-              <span style={{fontFamily: F.sans, fontWeight: 800, fontSize: short ? 40 : 38, color: it.dim ? C.grey : col}}>{it.label}</span>
-              {it.note && <span style={{fontFamily: F.mono, fontWeight: 500, fontSize: 21, color: C.grey}}>{it.note.toUpperCase()}</span>}
+            <div style={{height: short ? (scene.items.length > 3 ? 40 : 66) : 64, width: full * (it.value / max) * k, background: `linear-gradient(90deg, ${C.amberDeep}, ${col})`, opacity: it.dim ? 0.6 : 1}} />
+            <div style={{display: 'flex', alignItems: 'baseline', gap: 18, marginTop: 8, whiteSpace: short ? 'nowrap' : undefined}}>
+              <span style={{fontFamily: F.sans, fontWeight: 800, fontSize: short ? 48 : 38, color: it.dim ? C.grey : col}}>{it.label}</span>
+              {it.note && <span style={{fontFamily: F.mono, fontWeight: 500, fontSize: short ? 34 : 21, color: C.grey}}>{it.note.toUpperCase()}</span>}
             </div>
           </div>
         );
@@ -270,7 +273,7 @@ export const Quote: React.FC<{scene: QuoteScene}> = ({scene}) => {
           </span>
         ))}
       </div>
-      <div style={{marginTop: 30, fontFamily: F.mono, fontWeight: 600, fontSize: 26, color: C.amber, opacity: on(t, whoT)}}>
+      <div style={{marginTop: 30, fontFamily: F.mono, fontWeight: 600, fontSize: short ? 36 : 26, color: C.amber, opacity: on(t, whoT)}}>
         — {scene.who.toUpperCase()}
         {scene.when ? `, ${scene.when}` : ''}
       </div>
@@ -283,10 +286,10 @@ export const Versus: React.FC<{scene: VersusScene}> = ({scene}) => {
   const {t, at, layout} = useBeat();
   const short = layout.format === 'short';
   const tr = at(scene.at, 1.2);
-  const cardW = short ? 330 : 520;
+  const cardW = short ? 387 : 520;
   // shrink the type so the longest line fits the card (Archivo caps ≈ 0.66 em per character)
   const longest = Math.max(...[...scene.left.lines, ...scene.right.lines].map((l) => l.length), 1);
-  const size = Math.min(short ? 38 : 46, ((cardW - 48) / longest) / 0.66);
+  const size = Math.min(46, ((cardW - 48) / longest) / 0.66);
   const card = (c: VersusScene['left'], col: string, k: number) => (
     <div style={{opacity: k, transform: `translateY(${30 * (1 - k)}px)`, width: cardW, minHeight: short ? 210 : 240, border: `3px solid ${col}`, background: 'rgba(11,14,20,0.86)', padding: '22px 24px', boxSizing: 'border-box', display: 'flex', flexDirection: 'column', justifyContent: 'space-between'}}>
       <div style={{fontFamily: F.sans, fontWeight: 800, fontSize: size, lineHeight: 1.08, color: C.ink, whiteSpace: 'nowrap'}}>
@@ -294,12 +297,12 @@ export const Versus: React.FC<{scene: VersusScene}> = ({scene}) => {
           <div key={i}>{l.toUpperCase()}</div>
         ))}
       </div>
-      {c.foot && <div style={{fontFamily: F.mono, fontWeight: 600, fontSize: 21, color: col, marginTop: 14}}>{c.foot.toUpperCase()}</div>}
+      {c.foot && <div style={{fontFamily: F.mono, fontWeight: 600, fontSize: short ? 32 : 21, color: col, marginTop: 14}}>{c.foot.toUpperCase()}</div>}
     </div>
   );
   return (
     <Center>
-      {scene.title && <div style={{fontFamily: F.mono, fontWeight: 600, fontSize: 26, color: C.grey, marginBottom: 26, opacity: on(t, 0.1)}}>{scene.title.toUpperCase()}</div>}
+      {scene.title && <div style={{fontFamily: F.mono, fontWeight: 600, fontSize: short ? 38 : 26, color: C.grey, marginBottom: 26, opacity: on(t, 0.1)}}>{scene.title.toUpperCase()}</div>}
       <div style={{display: 'flex', gap: short ? 26 : 60}}>
         {card(scene.left, C.amber, on(t, 0.2, 0.45))}
         {card(scene.right, '#8E99A8', on(t, tr, 0.45))}
@@ -315,12 +318,12 @@ export const Timeline: React.FC<{scene: TimelineScene}> = ({scene}) => {
   const n = scene.items.length;
   const ts = scene.items.map((it, i) => at(it.at, 0.3 + (i * Math.max(dur - 1, 1)) / n * 0.8));
   const last = ts.reduce((k, x, i) => (t >= x ? i : k), -1);
-  const span = short ? 560 : 1200;
+  const span = short ? 440 : 1200;
   const pos = (i: number) => (n === 1 ? 0.5 : i / (n - 1)) * span;
   const lineP = n === 1 ? 1 : clampLine(t, ts);
   return (
-    <Center>
-      <div style={{position: 'relative', width: short ? 600 : span, height: short ? span : 300}}>
+    <Center style={short ? {top: layout.content.y + 30} : undefined}>
+      <div style={{position: 'relative', width: short ? 760 : span, height: short ? span : 300}}>
         <div style={{position: 'absolute', background: C.amber, ...(short ? {left: 40, top: 0, width: 4, height: span * lineP} : {top: 120, left: 0, height: 4, width: span * lineP})}} />
         {scene.items.map((it, i) => {
           const q = on(t, ts[i], 0.35);
@@ -330,8 +333,8 @@ export const Timeline: React.FC<{scene: TimelineScene}> = ({scene}) => {
             <React.Fragment key={i}>
               <div style={{...dot, left: 42, top: pos(i)}} />
               <div style={{position: 'absolute', left: 90, top: pos(i), transform: `translateY(-50%) translateX(${-14 * (1 - q)}px)`, opacity: q * (cur ? 1 : 0.6)}}>
-                <div style={{fontFamily: F.sans, fontWeight: 900, fontSize: 46, color: C.amber, lineHeight: 1}}>{it.year}</div>
-                <div style={{fontFamily: F.mono, fontWeight: 600, fontSize: 24, color: C.ink, marginTop: 4}}>{it.label.toUpperCase()}</div>
+                <div style={{fontFamily: F.sans, fontWeight: 900, fontSize: 54, color: C.amber, lineHeight: 1}}>{it.year}</div>
+                <div style={{fontFamily: F.mono, fontWeight: 600, fontSize: 38, lineHeight: 1.1, whiteSpace: 'nowrap', color: C.ink, marginTop: 4}}>{it.label.toUpperCase()}</div>
               </div>
             </React.Fragment>
           ) : (
@@ -393,13 +396,13 @@ export const Broll: React.FC<{scene: BrollScene; aiTag: string; reconTag: string
       <Big big={scene.big} />
       <Tag tag={scene.tag} film={film} />
       {(isAi || recon) && (
-        <div style={{position: 'absolute', right: layout.format === 'short' ? 150 : 60, top: layout.format === 'short' ? 400 : 140, fontFamily: F.mono, fontWeight: 500, fontSize: 18, color: 'rgba(236,230,216,0.75)', background: 'rgba(10,12,17,0.6)', padding: '3px 8px'}}>
+        <div style={{position: 'absolute', ...(layout.format === 'short' ? {left: 540, top: 1008, transform: 'translateX(-50%)', whiteSpace: 'nowrap'} : {right: 60, top: 140}), fontFamily: F.mono, fontWeight: 500, fontSize: layout.format === 'short' ? 30 : 18, color: 'rgba(236,230,216,0.75)', background: 'rgba(10,12,17,0.6)', padding: '3px 8px'}}>
           {recon ? reconTag : aiTag}
         </div>
       )}
       {scene.label && <PrintLabel label={scene.label} k={muted ? 1 : on(t, 0.4)} floating inset={film ? {x: FILM.x + 18, y: 1080 - FILM.y - FILM.h + 18} : undefined} />}
       {(scene.heard ?? []).filter((h) => t >= h.from && t < h.to).map((h) => (
-        <div key={h.from} style={{position: 'absolute', left: '10%', right: '10%', top: film ? FILM.y + FILM.h + 26 : layout.content.y + layout.content.h, textAlign: 'center', fontFamily: F.sans, fontWeight: 600, fontSize: scene.big?.title ? 30 : 36, lineHeight: 1.25, color: C.ink, textShadow: '0 2px 14px rgba(0,0,0,0.9)'}}>{`“${h.text}”`}</div>
+        <div key={h.from} style={{position: 'absolute', left: '10%', right: '10%', top: film ? FILM.y + FILM.h + 26 : layout.format === 'short' ? layout.captionY - 60 : layout.content.y + layout.content.h, textAlign: 'center', fontFamily: F.sans, fontWeight: 600, fontSize: layout.format === 'short' ? 44 : scene.big?.title ? 30 : 36, lineHeight: 1.25, color: C.ink, textShadow: '0 2px 14px rgba(0,0,0,0.9)'}}>{`“${h.text}”`}</div>
       ))}
     </AbsoluteFill>
   );
@@ -411,7 +414,7 @@ export const Title: React.FC<{scene: TitleScene}> = ({scene}) => {
   const short = layout.format === 'short';
   return (
     <Center>
-      {scene.kicker && <div style={{fontFamily: F.mono, fontWeight: 600, fontSize: 28, color: C.amber, opacity: on(t, 0.05), marginBottom: 18}}>{scene.kicker.toUpperCase()}</div>}
+      {scene.kicker && <div style={{fontFamily: F.mono, fontWeight: 600, fontSize: short ? 40 : 28, color: C.amber, opacity: on(t, 0.05), marginBottom: 18}}>{scene.kicker.toUpperCase()}</div>}
       <div style={{fontFamily: F.sans, fontWeight: 900, fontSize: short ? 84 : 110, lineHeight: 1, color: C.ink, textAlign: 'center', textWrap: 'balance', opacity: on(t, 0.2, 0.5), transform: `translateY(${24 * (1 - on(t, 0.2, 0.5))}px)`}}>
         {scene.title.toUpperCase()}
       </div>

@@ -6,6 +6,7 @@ import {spawnSync} from 'node:child_process';
 import {assetFiles} from './lib/recon';
 import {govPage} from './lib/page';
 import {scenesOf} from '../src/timeline';
+import {openerProblem} from '../src/labels';
 import {ROOT, channel, epDir, readPrompt, log, outDir, readEpisode, readJson, warn, writeJson} from './lib/core';
 import {claudeSpent, claudeSpentBy} from './lib/claude-run';
 import type {Episode} from '../src/types';
@@ -65,6 +66,8 @@ const sanitize = (ans: GeminiAnswer, allowed: Set<string>) => {
   dropMissing(ep, (s) => !!ep.assets![s.src]);
   delete (ep as any).voice;
   if (ep.formats?.includes('wide')) ep.look = 'mono';
+  const badOpener = openerProblem(ep.opener);
+  if (badOpener) warn(`opener "${ep.opener!.join(' ')}" dropped: ${badOpener}`), delete ep.opener;
   ep.beats.forEach((b: any) => (delete b.act, delete b.style));
   return ans;
 };

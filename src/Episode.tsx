@@ -2,12 +2,13 @@ import React, {useMemo} from 'react';
 import {AbsoluteFill, Audio, Img, Sequence, staticFile, useCurrentFrame, useVideoConfig} from 'remotion';
 import channel from '../config/channel.json';
 import {brand, C, F, layoutFor} from './theme';
-import {BeatCtx, makeAt, on, seg} from './anim';
-import {Captions, Finish, HandlePill, Header, Stamp, Table} from './components/chrome';
+import {BeatCtx, makeAt, on, seg, useBeat} from './anim';
+import {Captions, Finish, HandlePill, Header, Opener, Stamp, Table} from './components/chrome';
 import {MapScene} from './scenes/MapScene';
 import {Bars, Broll, Count, Doc, Dossier, Photo, Quote, Timeline, Title, Versus} from './scenes/cards';
 import type {Beat, BrollScene, EpisodeProps, Scene, SfxName, Timings, Word} from './types';
 import {beatWindows, shotWindows} from './timeline';
+import {clearOf} from './labels';
 
 const db = (x: number) => 10 ** (x / 20);
 
@@ -18,15 +19,22 @@ export const totalSeconds = (timings: Timings) => timings.dur + 0.4 + channel.en
 const stampPos = (beat: Beat, layout: ReturnType<typeof layoutFor>) => {
   const {content} = layout;
   // a photo's caption strip sits where a stamp lands by default: move the stamp up unless the script placed it
-  const pos = beat.stamp?.pos ?? (beat.scene.type === 'photo' && beat.scene.label ? 'top' : undefined);
+  const pos = beat.stamp?.pos ?? ((beat.scene.type === 'photo' || (beat.scene.type === 'broll' && layout.format === 'short')) && beat.scene.label ? 'top' : undefined);
   if (pos === 'left') return {x: content.x + content.w * 0.24, y: content.y + content.h * 0.78};
   if (pos === 'right') return {x: content.x + content.w * 0.76, y: content.y + content.h * 0.78};
-  if (pos === 'top') return {x: content.x + content.w / 2, y: content.y + 90};
+  if (pos === 'top') return {x: content.x + content.w / 2, y: content.y + (layout.format === 'short' ? 135 : 90)};
   if (beat.scene.type === 'dossier' && beat.scene.facts?.length) return {x: content.x + content.w * (layout.format === 'short' ? 0.7 : 0.66), y: content.y + content.h * 0.8};
   return undefined;
 };
 
-const SceneSwitch: React.FC<{scene: Scene}> = ({scene: s}) => {
+/** scenes that are all text wait until the opening line has gone; a full picture or a map is seen behind it */
+const SceneSwitch: React.FC<{scene: Scene}> = ({scene}) => {
+  const {clear} = useBeat();
+  const picture = ['photo', 'broll', 'map', 'doc'].includes(scene.type) && !(scene.type === 'photo' && scene.mode === 'print');
+  return clear < 1 && !picture ? <AbsoluteFill style={{opacity: clear}}><SceneBody scene={scene} /></AbsoluteFill> : <SceneBody scene={scene} />;
+};
+
+const SceneBody: React.FC<{scene: Scene}> = ({scene: s}) => {
   switch (s.type) {
     case 'map':
       return <MapScene scene={s} />;
@@ -93,24 +101,29 @@ const EndCard: React.FC<{props: EpisodeProps; t: number}> = ({props, t}) => {
   const short = props.format === 'short';
   const names = [...new Set(props.credits.map((c) => [c.author, c.license].filter(Boolean).join(', ')).filter(Boolean))];
   const lines = names.length ? ['Images: ' + names.slice(0, 6).join('; '), 'Sources and full credits in the description'] : ['Sources in the description'];
+  // on a Short the credits stand below the handle badge, where the captions were, so they can be larger
+  const credits = (
+    <div style={{...(short ? {position: 'absolute', left: 140, top: 1150, width: 800} : {marginTop: 24, width: 1100}), textAlign: 'center', fontFamily: F.mono, fontWeight: 500, fontSize: short ? 25 : 17, lineHeight: short ? 1.35 : 1.5, color: C.grey, opacity: on(t, 0.6)}}>
+      {lines.map((l, i) => (
+        <div key={i}>{l}</div>
+      ))}
+    </div>
+  );
   return (
     <AbsoluteFill style={{opacity: on(t, 0, 0.4)}}>
       <div style={{position: 'absolute', left: content.x + content.w / 2, top: content.y + (short ? (props.episode.longForm ? -30 : 40) : 0), transform: 'translateX(-50%)', display: 'flex', flexDirection: 'column', alignItems: 'center'}}>
         {props.episode.longForm && (
           <div style={{marginBottom: 34, textAlign: 'center', opacity: on(t, 0.1, 0.4), transform: `translateY(${16 * (1 - on(t, 0.1, 0.4))}px)`}}>
-            <div style={{fontFamily: F.mono, fontWeight: 600, fontSize: 26, color: C.amber, letterSpacing: 1}}>FULL STORY ON YOUTUBE ▸</div>
+            <div style={{fontFamily: F.mono, fontWeight: 600, fontSize: short ? 36 : 26, color: C.amber, letterSpacing: 1}}>FULL STORY ON YOUTUBE ▸</div>
             {props.episode.longForm.title && (
               <div style={{marginTop: 10, maxWidth: short ? 720 : 1100, fontFamily: F.sans, fontWeight: 800, fontSize: short ? 40 : 44, lineHeight: 1.12, color: C.ink}}>{props.episode.longForm.title}</div>
             )}
           </div>
         )}
         <Img src={staticFile(brand.outro ? `${brand.outro}/${String(fr).padStart(2, '0')}.png` : brand.icon)} style={{width: props.episode.longForm ? (short ? 170 : 160) : short ? 250 : 220, height: 'auto'}} />
-        <div style={{marginTop: 24, width: short ? 700 : 1100, textAlign: 'center', fontFamily: F.mono, fontWeight: 500, fontSize: 17, lineHeight: 1.5, color: C.grey, opacity: on(t, 0.6)}}>
-          {lines.map((l, i) => (
-            <div key={i}>{l}</div>
-          ))}
-        </div>
+        {!short && credits}
       </div>
+      {short && credits}
     </AbsoluteFill>
   );
 };
@@ -128,6 +141,8 @@ export const EpisodeComp: React.FC<EpisodeProps> = (props) => {
     return {...e, level: channel.sfx.levelDb + (talking ? channel.sfx.duckDb : 0)};
   }), [props, timings]);
   const voiceEnd = timings.dur + 0.4;
+  const opener = format === 'short' ? episode.opener : undefined;
+  const clear = clearOf(t, opener);
 
   // music: steady bed, dips while the narrator talks, lifts on the end card, fades out
   const musicSrc = episode.music === null ? null : episode.music ?? channel.music.default;
@@ -176,7 +191,7 @@ export const EpisodeComp: React.FC<EpisodeProps> = (props) => {
         const bt = t - w.start;
         return (
           <Sequence key={beat.id + i} from={from} durationInFrames={len} name={`${i + 1} ${beat.id} (${beat.scene.type})`}>
-            <BeatCtx.Provider value={{index: i, t: bt, dur: w.end - w.start, words, at: makeAt(words), layout, episode}}>
+            <BeatCtx.Provider value={{index: i, t: bt, dur: w.end - w.start, words, at: makeAt(words), layout, episode, clear}}>
               {!beat.shots?.length ? (
                 <SceneSwitch scene={beat.scene} />
               ) : (
@@ -186,15 +201,15 @@ export const EpisodeComp: React.FC<EpisodeProps> = (props) => {
                   const own = words.map((x) => ({...x, a: x.a - o, b: x.b - o}));
                   return z <= a ? null : (
                     <Sequence key={j} from={a} durationInFrames={z - a} name={`shot ${j + 1} (${s.scene.type})`}>
-                      <BeatCtx.Provider value={{index: i, t: bt - o, dur: (z - a) / fps, words: own, at: makeAt(own), layout, episode, offset: o}}>
+                      <BeatCtx.Provider value={{index: i, t: bt - o, dur: (z - a) / fps, words: own, at: makeAt(own), layout, episode, clear, offset: o}}>
                         <SceneSwitch scene={s.scene} />
                       </BeatCtx.Provider>
                     </Sequence>
                   );
                 })
               )}
-              {beat.header && <Header layout={layout} lines={beat.header} t={bt} dur={w.end - w.start} />}
-              {beat.stamp && <Stamp layout={layout} t={bt} t0={makeAt(words)(beat.stamp.at, (w.end - w.start) * 0.55)} top={beat.stamp.top} main={beat.stamp.main} pos={stampPos(beat, layout)} />}
+              {beat.header && <Header layout={layout} lines={beat.header} t={bt} dur={w.end - w.start} clear={clear} />}
+              {beat.stamp && <Stamp layout={layout} t={bt} t0={makeAt(words)(beat.stamp.at, (w.end - w.start) * 0.55)} top={beat.stamp.top} main={beat.stamp.main} pos={stampPos(beat, layout)} clear={clear} />}
             </BeatCtx.Provider>
           </Sequence>
         );
@@ -202,6 +217,7 @@ export const EpisodeComp: React.FC<EpisodeProps> = (props) => {
       <Sequence from={Math.round(voiceEnd * fps)} name="end card">
         <EndCard props={props} t={t - voiceEnd} />
       </Sequence>
+      {opener && <Opener lines={opener} t={t} />}
       <HandlePill layout={layout} handle={channel.handle} />
       {/* burned-in captions only on Shorts; long videos get the .srt as YouTube captions instead */}
       {format === 'short' && t < voiceEnd && <Captions layout={layout} words={timings.words} groups={timings.captions} t={t} />}

@@ -93,6 +93,9 @@ Switch the Meta app to **Live** (App settings → Basic: icon, category, contact
 ### Thumbnails
 Long videos get `out/thumbnail.jpg` (1280×720) when they render: one of the episode's photos, short text and the channel mark. The script sets it with `"thumbnail": {"text": "≤ 5 words", "kicker": "PLACE · YEAR", "src": "assetKey"}` (the text is fact-checked like other on-screen text; without it the title is used). `upload` sets it on YouTube; `bun run thumbnail -- <slug>` re-renders it and sets it on a video that's already up. YouTube only accepts custom thumbnails from a channel with **intermediate features**: YouTube Studio → Settings → Channel → Feature eligibility → verify your phone number (once). Shorts don't get one (YouTube picks a frame).
 
+### The opening line of a Short
+`"opener": ["FIVE CLOCKS.", "NONE AGREED."]` in episode.json puts one or two large lines (≤ 24 characters each) over a Short's first picture, readable on the very first frame and gone after about 3 seconds. The header and labels come in after it. It goes through the fact-check like other on-screen text, `check` refuses lines that are too long and warns when a Short has none. How to write a good one: `prompts/script-guide.md`.
+
 ### Connect YouTube (once)
 In console.cloud.google.com, with your project selected:
 1. **APIs & Services → Library** → search "YouTube Data API v3" → **Enable**.

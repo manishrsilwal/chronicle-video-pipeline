@@ -61,6 +61,7 @@ Add voice tags so the read sounds like a person telling the story, not a list be
   "tags": ["history", "..."],
   "look": "mono",                       // long videos
   "thumbnail": { "text": "≤ 5 words", "kicker": "PLACE · YEAR", "src": "assetKey" },  // long-form only; fact-checked like other on-screen text
+  "opener": ["FIVE CLOCKS.", "NONE AGREED."],   // Shorts: the big opening line, see below; fact-checked
   "beats": [ { "id": "hook", "say": "…", "tts": "… <short pause> …", "header": ["MAY 29, 1953:", "11:30 A.M."], "scene": { … }, "stamp": { … } } ],
   "sources": ["Author (year). Title. Publisher.", "Archive / museum page …"],
   "assets": { "hunt": { "file": "img/hunt.jpg", "commons": "File:Exact Commons title.jpg" } }
@@ -89,6 +90,13 @@ Add voice tags so the read sounds like a person telling the story, not a list be
 | `broll` with `hold` | real footage heard with **its own sound** (a radio call, guns, engines): narrator and music stop for `hold` seconds (2–20, best 6–12) | `"say": ""`, `src`, `hold`, `label` (what it is, when), `heard: [{"from": 0.1, "to": 2.9, "text": "…"}]` (every word spoken in the clip, in seconds; shown on screen and added to the YouTube captions). Two or three per long video at most. Listen to the clip first: no music, no other narrator over it, sound at normal speed and kept in the file. Name the speaker only if a source does; the words heard get a FACTS row |
 | `title` | silent chapter card (`"say": ""`) / final line | `kicker?, title` |
 | `doc` | a real page as evidence: the camera sits on the line, a highlighter follows the voice | `src` = an asset with `page: {url, quote}`, `label?` (whose page it is). `say` in that beat reads `quote` word for word, starting within about 2 seconds, so keep the words before it short |
+
+**Opening line (Shorts).** `"opener": ["FIVE CLOCKS.", "NONE AGREED."]`: one or two lines, each ≤ 24 characters, set very large over the first picture. It is complete on the first frame and leaves after about 3 seconds; the header, labels and focus text wait until then, captions run underneath. Every Short needs one; the wide video ignores it. How to write it:
+- **Concrete:** a number, an object or a person from this story, then the fact that doesn't fit. Shortest line first (≤ 12 characters is largest).
+- **It raises a question the Short answers.** Don't give the answer away, and don't repeat the first spoken sentence or the header.
+- **True exactly as worded.** It gets its own FACTS.md row, with a source that says that much and no less. Watch "none", "only", "first", "never" and who or what they apply to: if the source says no *camera* recorded it, "NOBODY SAW IT" is false, because people may have. If the wording is stronger than the source, change the wording.
+- **No clickbait:** no "you won't believe", no "shocking", no question the story can't answer, no exclamation marks. Where people died, keep it plain and never play on the deaths.
+- Start on a full picture (`photo` in mode `full`, `broll`, `map`): a print or a scene made of text (`count`, `quote`, `timeline`…) stays hidden until the opener has gone. In a 9:16 reconstruction that opens a Short, keep drawn labels out of the top 40 % for the first 3 seconds.
 
 **More pictures inside a beat.** `"shots": [{"at": "mines", "scene": {…}}, …]` cuts to a new picture just before that word while the narrator goes on. A shot is a `photo`, `broll`, `doc` or `count`; list them in the order they are heard. Naming the beat's own reconstruction again returns to it where the voice is, not at its start. Shots are fact-checked like any scene.
 

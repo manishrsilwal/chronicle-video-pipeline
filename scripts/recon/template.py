@@ -3,6 +3,8 @@
 Rules (see README → Reconstructions):
 - Draw only what the sources say. Every on-screen word goes through T(), and T() accepts only the
   asset's "labels" in episode.json, which the fact-check reads.
+- In 9:16, make every label at least 40 px tall in the finished 1080 px frame: it is read on a phone. If the clip
+  opens a Short, keep labels out of the top 40 % for its first 3 seconds (the opening line stands there).
 - Leave the top 22 % (header plate) and bottom 25 % (captions, Shorts) free of anything important.
 - 9:16 needs its own layout: branch on SHORT, or use frame(wide_value, short_value).
 - Times: doc.L(i) / doc.E(i) = start / end of sentence i of this beat's narration, doc.W(i, "word").

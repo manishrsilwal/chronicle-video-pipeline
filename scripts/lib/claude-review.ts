@@ -73,7 +73,7 @@ Topic: ${topic}
 Format: ${format === 'short' ? 'vertical Short' : 'long-form explainer'}, ${t.minWords}–${t.maxWords} spoken words (now ${words(before)}).
 
 ## 1. Check every claim yourself
-Use WebSearch and WebFetch. For every factual claim in the narration ("say") and on-screen text (headers, stamps, labels, numbers, coordinates, quotes):
+Use WebSearch and WebFetch. For every factual claim in the narration ("say") and on-screen text (opener, headers, stamps, labels, numbers, coordinates, quotes):
 - find a reliable page that states it: books, archives, museums, government, universities, established newspapers. Wikipedia only as a map to those; give a non-Wikipedia URL whenever one exists.
 - copy a quote from that page WORD FOR WORD (6–40 words, no ellipses). Every quote is fetched again by machine; a quote that isn't on the page counts as a failure.
 - verdict: "confirmed", "corrected" (it was wrong; you fixed it in the script) or "cut" (no reliable source; you removed it).
@@ -84,7 +84,7 @@ Also check that each of Gemini's quotes below really supports its claim, not jus
 - You may add up to 3 sharper sourced details if they make the story better (each gets a verdict with URL and quote). Added details are allowed, but they will be re-checked by machine against the text of the page you quote for them, so quote a page that states the detail plainly.
 - After your edit, every claim in the final script is checked again against the gathered pages plus the pages you quote; the video stops if claims fail.
 - Tighten wording for the ear. Keep the channel's voice and rules (brief below): the hook, one exact moment, the ending.
-- Keep it valid: same JSON shape; same asset keys only (do not add images); a scene's cue words must still be spoken in that beat; header lines ≤ 24 characters; stamp ≤ 20; ${t.minWords}–${t.maxWords} words.
+- Keep it valid: same JSON shape; same asset keys only (do not add images); a scene's cue words must still be spoken in that beat; header and opener lines ≤ 24 characters; stamp ≤ 20; ${t.minWords}–${t.maxWords} words.
 
 ## Output
 Return ONLY one JSON object, no prose:

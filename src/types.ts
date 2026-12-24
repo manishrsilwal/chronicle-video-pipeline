@@ -70,6 +70,8 @@ export type Episode = {
   /** mono: near-greyscale pictures with one accent colour on the thing to look at (long videos) */
   look?: 'mono';
   voice?: { voiceName?: string; style?: string };
+  /** the Short's opening line, readable on the first frame and gone after about 3 s: a big line and a second one, e.g. ["FIVE CLOCKS.", "NONE AGREED."]. Fact-checked like other on-screen text; the wide video ignores it */
+  opener?: [string, string] | [string];
   beats: Beat[];
   sources: string[];
   assets?: Record<string, Asset>;

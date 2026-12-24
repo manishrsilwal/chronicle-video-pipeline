@@ -41,7 +41,7 @@ topic.md (human brief + research)
 ## 3. Truth rules (non-negotiable)
 
 - **Never invent** a quote, dialogue, number, date, name, place or coordinate. If you are not sure of a fact, leave it out of the script. Don't hedge it into the narration.
-- **Every factual claim** in `say`, `header`, `stamp` and on-screen labels gets a row in `facts`, with a specific source (author, title, year, or institution page). "Wikipedia" alone is not a source. Name what Wikipedia cites, or a book, archive, museum or government page.
+- **Every factual claim** in `say`, `opener`, `header`, `stamp` and on-screen labels gets a row in `facts`, with a specific source (author, title, year, or institution page). "Wikipedia" alone is not a source. Name what Wikipedia cites, or a book, archive, museum or government page.
 - When sources disagree, either say so in the narration ("estimates range from … to …") or use the figure most sources agree on, and note the disagreement in `facts`.
 - **Quotes** (`quote` scene): only real, sourced wording of 25 words or fewer, attributed to the person and year. If unsure of the exact wording, paraphrase it in `say` instead.
 - **Coordinates:** decimal degrees, from a gazetteer or Wikipedia's coordinates for the place. Approximate historical sites (a battlefield, a launch point at sea) get a `facts` row saying they are approximate.
@@ -120,6 +120,7 @@ Add voice tags so the read sounds like a person telling the story, not a list be
   "tone": "grave",                      // grave | neutral | brisk (section 5)
   "voice": {"style": "…"},              // the voice direction for this story (section 5); never a voiceName
   "thumbnail": {"text": "≤ 5 words", "kicker": "PLACE · YEAR", "src": "assetKey"},   // long-form only: a photo asset, text that makes people click without overstating; it is fact-checked
+  "opener": ["FIVE CLOCKS.", "NONE AGREED."],   // Shorts only: the big opening line, 1–2 lines of ≤ 24 chars (section 7); it is fact-checked
   "beats": [
     {
       "id": "short-unique-id",
@@ -160,6 +161,13 @@ The same scene is laid out for both 9:16 and 16:9, so describe *what* to show, n
 | `broll` | a video clip (archive film or AI) | `src` (asset key), `ai?`, `start?` (seconds into clip), `label?`, `hold?`, `heard?` | AI clips need `"ai": true`. `hold` (seconds) with `"say": ""` plays the clip alone with its own sound: use it only when the topic notes say the clip has usable original sound |
 | `title` | silent chapter card (`"say": ""`) or final line | `kicker?`, `title` | title ≤ 20 chars |
 | `doc` | a real page as evidence: the camera sits on the line, a highlighter follows the voice | `src` = an asset with `page: {url, quote}`, `label?` (whose page it is). `say` in that beat reads `quote` word for word, starting within about 2 seconds, so keep the words before it short | U.S. government pages (.gov, .mil) from the sources only; `quote` ≤ 25 words, copied exactly |
+
+**Opening line (Shorts).** `"opener": ["FIVE CLOCKS.", "NONE AGREED."]`: one or two lines, each ≤ 24 characters, set very large over the first picture. It is complete on the first frame and leaves after about 3 seconds; the header, labels and focus text wait until then, captions run underneath. Every Short needs one; the wide video ignores it. How to write it:
+- **Concrete:** a number, an object or a person from this story, then the fact that doesn't fit. Shortest line first (≤ 12 characters is largest).
+- **It raises a question the Short answers.** Don't give the answer away, and don't repeat the first spoken sentence or the header.
+- **True exactly as worded.** It gets its own `facts` row, with a source that says that much and no less. Watch "none", "only", "first", "never" and who or what they apply to: if the source says no *camera* recorded it, "NOBODY SAW IT" is false, because people may have. If the wording is stronger than the source, change the wording.
+- **No clickbait:** no "you won't believe", no "shocking", no question the story can't answer, no exclamation marks. Where people died, keep it plain and never play on the deaths.
+- Start on a full picture (`photo` in mode `full`, `broll`, `map`): a print or a scene made of text (`count`, `quote`, `timeline`…) stays hidden until the opener has gone. In a 9:16 reconstruction that opens a Short, keep drawn labels out of the top 40 % for the first 3 seconds.
 
 **More pictures inside a beat.** `"shots": [{"at": "mines", "scene": {…}}, …]` cuts to a new picture just before that word while the narrator goes on. A shot is a `photo`, `broll`, `doc` or `count`; list them in the order they are heard. Naming the beat's own reconstruction again returns to it where the voice is, not at its start. Shots are fact-checked like any scene.
 
@@ -268,6 +276,7 @@ Return **only** JSON, with no commentary. `facts` is required: an answer without
 - [ ] `voice.style` is written for this story, with no speed number or voice name.
 - [ ] Every `tts` is its `say` word for word plus `<angle>` voice tags, within the limits of section 5.
 - [ ] Every route `from`/`to`/`via` name matches a point `name` in the same beat.
+- [ ] A Short has an `opener`: lines ≤ 24 chars, a `facts` row that supports it exactly as worded, no clickbait.
 - [ ] Header lines ≤ 24 chars, stamp `main` ≤ 20 chars, ≤ 2 stamps.
 - [ ] Every number, date, name, place and quote has a `facts` row with a specific source.
 - [ ] Every `src` is a key in `assets`, and every AI asset has `"ai": true` and a Veo prompt.

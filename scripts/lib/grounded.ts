@@ -89,7 +89,7 @@ export const cutOnly = async (ans: GeminiAnswer, verdicts: Verdict[], rules: str
 ---
 
 This episode still fails fact-checking on the claims below, after every rewrite. You may now ONLY DELETE WORDS:
-- remove each failed claim wherever it appears: the narration ("say"), headers, stamps, and any on-screen text in a scene (labels, titles, kickers, lines, foot notes, timeline and bar labels, attributions, "big" focus text, "tag" names and roles), including the scenes in a beat's "shots", by deleting words, or a whole line, header line, stamp or label;
+- remove each failed claim wherever it appears: the narration ("say"), headers, stamps, the "opener" lines, and any on-screen text in a scene (labels, titles, kickers, lines, foot notes, timeline and bar labels, attributions, "big" focus text, "tag" names and roles), including the scenes in a beat's "shots", by deleting words, or a whole line, header line, stamp or label;
 - a quote's "text" is someone's exact words: never cut inside it;
 - never add, replace, reword or reorder a word (a comma or capital letter may change where a cut needs it); what is left must still read as whole, correct sentences;
 - change nothing else in the JSON: same beats in the same order, same scene types, images, numbers and "at" cue words (keep each cue word in its beat's narration);
@@ -168,13 +168,15 @@ const sceneCuts = (o: any, c: any, where: string, out: string[], quote: boolean)
 };
 
 export const cutsOf = (orig: Episode, cut: Episode): string[] | string => {
-  const {beats: ob, thumbnail: oThumb, ...oRest} = orig;
-  const {beats: cb, thumbnail: cThumb, ...cRest} = cut;
+  const {beats: ob, thumbnail: oThumb, opener: oOpen, ...oRest} = orig;
+  const {beats: cb, thumbnail: cThumb, opener: cOpen, ...cRest} = cut;
   if (!same(oRest, cRest)) return 'something outside the beats changed';
   if (ob.length !== cb?.length || ob.some((b, i) => b.id !== cb[i].id)) return 'beats were added, removed or reordered';
   const out: string[] = [];
   const thumbBad = (oThumb || cThumb) && sceneCuts(oThumb ?? {}, cThumb ?? {}, 'thumbnail', out, false);
   if (thumbBad) return thumbBad;
+  const openBad = sceneCuts(oOpen ?? [], cOpen ?? [], 'opener', out, false);
+  if (openBad) return openBad;
   for (let i = 0; i < ob.length; i++) {
     const o: any = ob[i], c: any = cb[i];
     const texts: [string, string | undefined, string | undefined][] = [
@@ -297,7 +299,7 @@ export const revise = async (ans: GeminiAnswer, verdicts: Verdict[], rules: stri
 
 This episode failed fact-checking on the claims below. Rewrite it so that:
 - every "contradicted" claim is corrected with the correction given,
-- every "unconfirmed" claim is removed from the narration, headers, stamps, labels and charts (rephrase around it; do not replace it with another unsourced claim),
+- every "unconfirmed" claim is removed from the narration, headers, stamps, opener, labels and charts (rephrase around it; do not replace it with another unsourced claim),
 - the result still follows every rule above (length, hook, cue words in the same beat, scene limits),
 - "facts" lists only the claims that remain, each with its source.
 
@@ -329,6 +331,7 @@ export const extractClaims = async (ans: GeminiAnswer): Promise<Claim[]> => {
   });
   for (const [k, a] of Object.entries(ep.assets ?? {})) if (a.recon?.labels.length) onScreen.push(`Reconstruction "${k}" (a drawn animation of the moment) shows: ${a.recon.labels.map((l) => `"${l}"`).join(', ')}`);
   if (ep.thumbnail?.text || ep.thumbnail?.kicker) onScreen.push(`Thumbnail: ${[ep.thumbnail.kicker, ep.thumbnail.text].filter(Boolean).join(' | ')}`);
+  if (ep.opener) onScreen.push(`Opening line, shown over the first picture (list what it claims as a whole, exactly as strong as it is worded): "${ep.opener.join(' ')}"`);
   const {text} = await interact(
     `List every checkable factual claim in this video script: each date, number, name, place, quote, ranking, cause-and-effect statement and coordinate, including on-screen text. Split compound sentences into atomic claims. Skip opinions and pure transitions.
 

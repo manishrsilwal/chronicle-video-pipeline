@@ -3,6 +3,7 @@ import {AbsoluteFill, Img, random, staticFile, useCurrentFrame, useVideoConfig} 
 import {brand, C, F, type Layout} from '../theme';
 import {mix, on, seg, eo} from '../anim';
 import type {CaptionGroup, Word} from '../types';
+import {OPENER, SAFE, openerRows} from '../labels';
 
 /** the dark "light table": slate, a soft blue glow, faint grid */
 export const Table: React.FC<{layout: Layout; glow?: number}> = ({layout, glow = 1}) => {
@@ -95,8 +96,8 @@ export const Plate: React.FC<{children: React.ReactNode; style?: React.CSSProper
 );
 
 /** two-line amber header, slides in, leaves before the cut */
-export const Header: React.FC<{layout: Layout; lines: string[]; t: number; dur: number}> = ({layout, lines, t, dur}) => {
-  const k = on(t, 0.05, 0.4) * (1 - seg(t, dur - 0.2, dur));
+export const Header: React.FC<{layout: Layout; lines: string[]; t: number; dur: number; clear: number}> = ({layout, lines, t, dur, clear}) => {
+  const k = clear * on(t, 0.05, 0.4) * (1 - seg(t, dur - 0.2, dur));
   if (k <= 0) return null;
   const short = layout.format === 'short';
   return (
@@ -114,11 +115,34 @@ export const Header: React.FC<{layout: Layout; lines: string[]; t: number; dur: 
       }}
     >
       {lines.map((s, i) => (
-        <Plate key={i} size={30}>
+        <Plate key={i} size={short ? Math.min(46, 820 / (Math.max(...lines.map((l) => l.length)) * 0.6 + 0.86)) : 30}>
           {s}
         </Plate>
       ))}
     </div>
+  );
+};
+
+/** a Short's opening line: whole on the first frame, gone before the header and labels come in */
+export const Opener: React.FC<{lines: string[]; t: number}> = ({lines, t}) => {
+  const k = 1 - seg(t, OPENER.hold, OPENER.hold + OPENER.out);
+  if (k <= 0) return null;
+  return (
+    <AbsoluteFill style={{opacity: k}}>
+      <AbsoluteFill style={{background: 'linear-gradient(rgba(11,14,20,0.82) 0, rgba(11,14,20,0.72) 640px, rgba(11,14,20,0) 1000px)'}} />
+      <div style={{position: 'absolute', left: 0, right: 0, top: 300, textAlign: 'center', whiteSpace: 'nowrap', fontFamily: F.sans, lineHeight: 1.04, textShadow: '0 4px 28px rgba(0,0,0,0.85), 0 1px 4px rgba(0,0,0,0.6)'}}>
+        {lines.map((l, i) => {
+          const {rows, size} = openerRows(l, i ? 84 : 136);
+          return (
+            <div key={i} style={{marginTop: i ? 16 : 0, fontSize: size, fontWeight: i ? 700 : 900, color: i ? C.ink : C.amber}}>
+              {rows.map((r) => (
+                <div key={r}>{r}</div>
+              ))}
+            </div>
+          );
+        })}
+      </div>
+    </AbsoluteFill>
   );
 };
 
@@ -186,20 +210,24 @@ export const Captions: React.FC<{layout: Layout; words: Word[]; groups: CaptionG
 };
 
 /** red rubber stamp: "RESULT: / EMPTY-HANDED" */
-export const Stamp: React.FC<{layout: Layout; t: number; t0: number; top: string; main: string; pos?: {x: number; y: number}}> = ({layout, t, t0, top, main, pos}) => {
+export const Stamp: React.FC<{layout: Layout; t: number; t0: number; top: string; main: string; pos?: {x: number; y: number}; clear: number}> = ({layout, t, t0, top, main, pos, clear}) => {
   const k = seg(t, t0, t0 + 0.16);
   if (k <= 0) return null;
   const s = mix(1.35, 1, eo(k));
   const {content} = layout;
-  const big = Math.min(46, 900 / Math.max(main.length, 8));
+  const short = layout.format === 'short';
+  const big = Math.min(short ? 58 : 46, 900 / Math.max(main.length, 8));
+  // a Short's larger stamp stays inside the safe zone wherever the script puts it
+  const half = Math.max(top.length * 34 * 0.6, main.length * big * 0.7) / 2 + 45;
+  const x = pos?.x ?? content.x + content.w / 2;
   return (
     <div
       style={{
         position: 'absolute',
-        left: pos?.x ?? content.x + content.w / 2,
-        top: pos?.y ?? content.y + content.h - 70,
+        left: short ? Math.max(SAFE.x0 + half, Math.min(SAFE.x1 - half, x)) : x,
+        top: pos?.y ?? content.y + content.h - (short ? 100 : 70),
         transform: `translate(-50%, -50%) rotate(-3deg) scale(${s})`,
-        opacity: k,
+        opacity: k * clear,
         background: 'rgba(11,14,20,0.92)',
         border: `5px solid ${C.red}`,
         borderRadius: 6,
@@ -207,7 +235,7 @@ export const Stamp: React.FC<{layout: Layout; t: number; t0: number; top: string
       }}
     >
       <div style={{border: `1.5px solid ${C.red}`, borderRadius: 3, padding: '10px 28px', textAlign: 'center', whiteSpace: 'nowrap'}}>
-        <div style={{fontFamily: F.mono, fontWeight: 600, fontSize: 24, color: '#E8746C'}}>{top}</div>
+        <div style={{fontFamily: F.mono, fontWeight: 600, fontSize: short ? 34 : 24, color: '#E8746C'}}>{top}</div>
         <div style={{fontFamily: F.sans, fontWeight: 800, fontSize: big, color: C.redText, lineHeight: 1.1}}>{main}</div>
       </div>
     </div>

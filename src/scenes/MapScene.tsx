@@ -3,6 +3,7 @@ import {AbsoluteFill, cancelRender, continueRender, delayRender, staticFile} fro
 import {C, F} from '../theme';
 import {clamp, eo, io, mix, on, seg, useBeat} from '../anim';
 import {Tag} from '../components/chrome';
+import {placeLabels} from '../labels';
 import type {MapScene as MapSceneT} from '../types';
 
 type Poly = {b: [number, number, number, number]; r: [number, number][][]};
@@ -85,7 +86,8 @@ const Nib: React.FC<{x: number; y: number; ang: number; s?: number}> = ({x, y, a
 );
 
 export const MapScene: React.FC<{scene: MapSceneT}> = ({scene}) => {
-  const {t, dur, at, layout, episode} = useBeat();
+  const {t, dur, at, layout, episode, clear, index} = useBeat();
+  const short = layout.format === 'short';
   const red = episode.look === 'mono' ? C.amber : C.red; // one accent colour in the muted look
   const geo = useGeo();
   const {W, H, content} = layout;
@@ -168,9 +170,16 @@ export const MapScene: React.FC<{scene: MapSceneT}> = ({scene}) => {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [geo, lakes, kStart, kEnd, cam.X, cam.Y, scene.borders, W, H]);
 
-  const fadeIn = on(t, 0, 0.45);
+  // the picture is there on the first frame when an opening line stands over it
+  const fadeIn = short && episode.opener && index === 0 ? 1 : on(t, 0, 0.45);
   const nPts = pts.length;
   const pinT = (i: number) => at(pts[i].at, 0.5 + (i * Math.max(dur - 1.5, 1)) / Math.max(nPts, 1) * 0.6);
+
+  const sideOf = (p: (typeof pts)[number], x: number) => p.label ?? (x > focus.x + content.w * 0.18 ? 'left' : 'right');
+  // Shorts: larger labels, placed for where the camera comes to rest
+  const placed = short
+    ? placeLabels(pts.map((p) => ({x: focus.x + (p.X - cam.X) * kEnd, y: focus.y - (p.Y - cam.Y) * kEnd, name: p.name, side: sideOf(p, focus.x + (p.X - cam.X) * kEnd)})), 44, scene.caption ? content.y + content.h - 50 : undefined)
+    : [];
 
   return (
     <AbsoluteFill style={{opacity: fadeIn}}>
@@ -248,22 +257,23 @@ export const MapScene: React.FC<{scene: MapSceneT}> = ({scene}) => {
         const q = on(t, pinT(i) + 0.1, 0.35);
         if (q <= 0 || p.label === 'none') return null;
         const [x, y] = toScreen(p.X, p.Y);
-        const side = p.label ?? (x > focus.x + content.w * 0.18 ? 'left' : 'right');
+        const side = sideOf(p, x), own = placed[i];
         const style: React.CSSProperties = {position: 'absolute'};
-        if (side === 'right') Object.assign(style, {left: x + 26, top: y, transform: 'translateY(-50%)'});
-        if (side === 'left') Object.assign(style, {left: x - 26, top: y, transform: 'translate(-100%, -50%)'});
-        if (side === 'above') Object.assign(style, {left: x, top: y - 30, transform: 'translate(-50%, -100%)'});
-        if (side === 'below') Object.assign(style, {left: x, top: y + 30, transform: 'translateX(-50%)'});
+        if (own) Object.assign(style, {left: x + own.dx, top: y + own.dy, width: own.w, textAlign: own.dx < -own.w ? 'right' : own.dx > 0 ? 'left' : 'center'});
+        else if (side === 'right') Object.assign(style, {left: x + 26, top: y, transform: 'translateY(-50%)'});
+        else if (side === 'left') Object.assign(style, {left: x - 26, top: y, transform: 'translate(-100%, -50%)'});
+        else if (side === 'above') Object.assign(style, {left: x, top: y - 30, transform: 'translate(-50%, -100%)'});
+        else if (side === 'below') Object.assign(style, {left: x, top: y + 30, transform: 'translateX(-50%)'});
         return (
           <div key={p.name} style={style}>
-            <Tag k={q} size={layout.format === 'short' ? 30 : 28}>
+            <Tag k={q * clear} size={own ? own.size : 28}>
               {p.name.toUpperCase()}
             </Tag>
           </div>
         );
       })}
       {scene.caption && (
-        <div style={{position: 'absolute', left: content.x, top: content.y + content.h - 30, fontFamily: F.mono, fontWeight: 500, fontSize: 22, color: '#9DB9D8', opacity: on(t, 0.6)}}>
+        <div style={{position: 'absolute', left: content.x, top: content.y + content.h - 30, fontFamily: F.mono, fontWeight: 500, fontSize: short ? Math.min(34, content.w / (scene.caption.length * 0.6)) : 22, color: '#9DB9D8', opacity: on(t, 0.6) * clear}}>
           {scene.caption}
         </div>
       )}
