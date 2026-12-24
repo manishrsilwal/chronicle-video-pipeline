@@ -184,6 +184,9 @@ When there is no footage or photo of a moment, a beat can show a drawn reconstru
 
 ### 3D scenes (long videos)
 
+The same `scene.js` films a Short: `npm run recon -- <slug> <asset> --short [--stills]`. The kit then centres the shot above the handle and captions, enlarges labels, keeps them on screen and hides those whose subject is out of view. If a scene needs its own framing, set `if (st.short) st.tall = {back, fov}` (how far back and how wide the camera goes; default 1.25, 1.5) or give a label `short: {…}`. Route maps are wide only.
+
+
 A wide clip can be a 3D scene instead. If `recon/<asset>/scene.js` exists, `npm run recon -- <slug> <asset> --wide` films it and ignores `scene.py`. It needs the [Lemo-Opuscar library](https://github.com/lemomo-ai/lemo-opuscar) in `~/lemo-opuscar` (or `LEMO_OPUSCAR_HOME`) with its core tools installed, and a GPU.
 
 ```js

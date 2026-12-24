@@ -54,7 +54,7 @@ const py = (script: string, args: string[], env: Record<string, string> = {}) =>
 };
 
 /** a 3D scene: the page, the stage, the episode's shared recon/*.js and the scene itself go to one folder, which the library films */
-const render3d = (dir: string, key: string, labels: string[], timings: Timings, beat: number, stills: boolean) => {
+const render3d = (dir: string, key: string, labels: string[], timings: Timings, beat: number, stills: boolean, format: Format) => {
   const lib = process.env.LEMO_OPUSCAR_HOME ?? path.join(os.homedir(), 'lemo-opuscar');
   if (!fs.existsSync(path.join(lib, 'node_modules/three'))) throw new Error(`3D scenes need the Lemo-Opuscar library in ${lib} (github.com/lemomo-ai/lemo-opuscar)`);
   const film = path.join(ROOT, '.cache/recon3d', path.basename(dir), key), win = beatWindows(timings)[beat];
@@ -77,9 +77,9 @@ const render3d = (dir: string, key: string, labels: string[], timings: Timings, 
   fs.writeFileSync(path.join(film, 'words.json'), JSON.stringify({dur: win.end - win.start, words}));
   fs.writeFileSync(path.join(film, 'labels.json'), JSON.stringify(labels));
   const probes = Array.from({length: 8}, (_, i) => (((i + 0.5) / 8) * (win.end - win.start)).toFixed(2));
-  const at = process.env.PROBE?.split(',') ?? probes, probeDir = path.join(dir, 'recon', key, 'out/probe-wide'), out = path.join(dir, reconFile(key, 'wide'));
+  const at = process.env.PROBE?.split(',') ?? probes, probeDir = path.join(dir, 'recon', key, `out/probe-${format}`), out = path.join(dir, reconFile(key, format));
   if (stills) fs.rmSync(probeDir, {recursive: true, force: true});
-  const r = spawnSync('node', stills ? ['core/render/still.mjs', film, ...at, '--out', probeDir] : ['core/render/video.mjs', film, '--fps', '30', '--workers', '3', '--out', out], {cwd: lib, stdio: 'inherit'});
+  const r = spawnSync('node', stills ? ['core/render/still.mjs', film, ...at, '--out', probeDir, '--size', SIZE[format]] : ['core/render/video.mjs', film, '--fps', '30', '--workers', '3', '--out', out, '--size', SIZE[format]], {cwd: lib, stdio: 'inherit'});
   if (r.status !== 0) throw new Error(`3D scene "${key}" failed (exit ${r.status})`);
   log(`→ ${path.relative(ROOT, stills ? probeDir : out)}`);
 };
@@ -96,12 +96,11 @@ export const cmdRecon = (slug: string, key: string, opts: {stills?: boolean; for
   const tFile = path.join(dir, 'timings.json');
   if (!fs.existsSync(tFile)) throw new Error('no timings.json: run npm run align first (--estimate before voicing)');
   const timings = readJson<Timings>(tFile);
-  if (formats.includes('wide') && (fs.existsSync(path.join(proj, 'scene.js')) || fs.existsSync(path.join(proj, 'route.json')))) {
-    render3d(dir, key, asset.recon.labels ?? [], timings, beats[0], !!opts.stills);
-    // shortcut: 3D scenes are framed for the wide video; a Short still needs scene.py, until stage.js gets a 9:16 layout
-    formats = formats.filter((f) => f !== 'wide');
-    if (!formats.length) return;
-  }
+  // 3D: scene.js films both formats (its st.short branch frames the 9:16 one; a scene.py beside it keeps the Short); a route map is wide only
+  const has = (f: string) => fs.existsSync(path.join(proj, f)), in3d = (f: Format) => (f === 'wide' ? has('scene.js') || has('route.json') : has('scene.js') && !has('scene.py'));
+  for (const f of formats.filter(in3d)) render3d(dir, key, asset.recon.labels ?? [], timings, beats[0], !!opts.stills, f);
+  formats = formats.filter((f) => !in3d(f));
+  if (!formats.length) return;
   if (!fs.existsSync(PY) || !fs.existsSync(SKILL)) throw new Error('the film engine is not installed: sh tools/cinematic-setup.sh');
   const scene = path.join(proj, 'scene.py');
   if (!fs.existsSync(scene)) {

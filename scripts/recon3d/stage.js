@@ -20,12 +20,15 @@ const noBadPixels = post => { const m = post.dof.coc.material, a = 'vec3 col = t
     void main(){`).replace(a, `${a} if (bad(col)) { vec2 px = 1. / vec2(textureSize(tColor, 0)); vec3 s = vec3(0.); float n = 0.;
       for (int y = -2; y <= 2; y++) for (int x = -2; x <= 2; x++) { vec3 q = texture2D(tColor, vUv + vec2(x, y) * px).rgb; if (!bad(q)) { s += q; n += 1.; } } col = s / max(n, 1.); }`); m.needsUpdate = true; };
 
+// The page's own size decides the format. In a 9:16 Short (st.short) the centre of the shot sits at y 700, clear of the handle and
+// captions below it; st.tall = { back, fov } moves every camera back and widens it; a label's `short: {…}` replaces its settings.
 export function makeStage(words, allowed) {
-  const R = new THREE.WebGLRenderer({ canvas: document.getElementById('c') }); R.setSize(1920, 1080, false); R.toneMapping = THREE.ACESFilmicToneMapping;
+  const W = innerWidth, H = innerHeight, short = H > W;
+  const R = new THREE.WebGLRenderer({ canvas: document.getElementById('c') }); R.setSize(W, H, false); R.toneMapping = THREE.ACESFilmicToneMapping;
   R.shadowMap.enabled = true; R.shadowMap.type = THREE.PCFSoftShadowMap;
-  const S = new THREE.Scene(), cam = new THREE.PerspectiveCamera(30, 16 / 9, .5, 3000), time = { value: 0 }, st = { S, cam, R, time, dur: words.dur, exposure: 1.05 };
+  const S = new THREE.Scene(), cam = new THREE.PerspectiveCamera(30, W / H, .5, 3000), time = { value: 0 }, st = { S, cam, R, time, dur: words.dur, exposure: 1.05, short, tall: { back: 1.25, fov: 1.5 } }; if (short) cam.setViewOffset(W, H, 0, 260, W, H);
   S.environment = new THREE.PMREMGenerator(R).fromScene(new RoomEnvironment(), .04).texture; S.environmentIntensity = .25;
-  let post; st.post = (o = {}) => { post = makePost(R, S, cam, 1920, 1080, { ssaa: 2, ao: false, ...o }); noBadPixels(post); post.bloom.strength = .32; post.bloom.radius = .65; post.bloom.threshold = .95; post.vig.uniforms.amt.value = .5; return post; };
+  let post; st.post = (o = {}) => { post = makePost(R, S, cam, W, H, { ssaa: 2, ao: false, ...o }); noBadPixels(post); post.bloom.strength = .32; post.bloom.radius = .65; post.bloom.threshold = .95; post.vig.uniforms.amt.value = .5; return post; };
 
   // when a word is spoken, in seconds of this beat; n = which time it is said
   st.W = (word, n = 1) => { const c = s => s.toLowerCase().replace(/[^a-z0-9-]/g, ''), hit = words.words.filter(w => c(w.w) === c(word))[n - 1]; if (!hit) throw new Error(`"${word}" is not spoken in this beat`); return hit.a; };
@@ -78,23 +81,23 @@ export function makeStage(words, allowed) {
   // text: only the asset's labels may appear, because the fact-check reads those
   const items = [], svg = document.getElementById('s'), ns = 'http://www.w3.org/2000/svg', el = (n, a) => { const e = document.createElementNS(ns, n); for (const k in a) e.setAttribute(k, a[k]); svg.append(e); return e; };
   // {x, y} in pixels (left edge, or centre / right with align), or at = 3D point (or t => point) + dx, dy; line draws a pointer to the point
-  st.label = (text, o) => { if (!allowed.includes(text)) throw new Error(`"${text}" is not in this asset's labels`); const e = document.createElement('div'); e.className = 'l'; e.textContent = text; Object.assign(e.style, { fontSize: (o.size ?? 44) + 'px', color: o.color ?? PALE, fontWeight: (o.size ?? 44) > 70 ? 850 : (o.size ?? 44) < 30 ? 600 : 750 }); document.getElementById('t').append(e);
+  st.label = (text, o) => { if (short) o = { ...o, ...(o.at || o.short ? {} : { x: W / 2, y: 330, align: 'center' }), size: Math.min(84, Math.max(48, o.size ?? 44)), ...o.short }; if (!allowed.includes(text)) throw new Error(`"${text}" is not in this asset's labels`); const e = document.createElement('div'); e.className = 'l'; e.textContent = text; Object.assign(e.style, { fontSize: (o.size ?? 44) + 'px', color: o.color ?? PALE, fontWeight: (o.size ?? 44) > 70 ? 850 : (o.size ?? 44) < 30 ? 600 : 750 }); document.getElementById('t').append(e);
     const it = { in: 0, out: 1e9, dx: 0, dy: 0, align: 'left', ...o, e }; if (o.line) { it.p = el('path', { fill: 'none', stroke: o.color ?? PALE, 'stroke-width': 2.5 }); it.c = el('circle', { r: 6, fill: o.color ?? PALE }); } items.push(it); return it; };
   // a painted sign on a wall: its words must be in the labels too; draw(g, w, h) adds the picture
   st.sign = (text, x, y, z, w, h, draw, size = .2) => { if (!allowed.includes(text)) throw new Error(`"${text}" is not in this asset's labels`); const c = document.createElement('canvas'); c.width = 1024; c.height = Math.round(1024 * h / w); const g = c.getContext('2d'), W = c.width, H = c.height; g.fillStyle = '#e9e2d0'; g.fillRect(0, 0, W, H); g.strokeStyle = g.fillStyle = '#1b222b'; g.lineWidth = 18; g.strokeRect(28, 28, W - 56, H - 56); g.textAlign = 'center'; g.font = `800 ${Math.round(H * size)}px Archivo, sans-serif`; g.fillText(text, W / 2, H * .87); draw(g, W, H);
     const m = new THREE.CanvasTexture(c); m.colorSpace = THREE.SRGBColorSpace; m.anisotropy = 8; const o = st.mesh(new THREE.BoxGeometry(w, h, .03), new THREE.MeshStandardMaterial({ map: m, roughness: .45, emissive: 0xffffff, emissiveMap: m, emissiveIntensity: 0 }), x, y, z); return o; };
-  st.note = (o = {}) => st.label('DIAGRAM: DETAILS SIMPLIFIED', { x: 110, y: 1010, size: 22, color: DIM, in: .2, ...o });
-  st.project = v => { const q = v.clone().project(cam); return [(q.x + 1) * 960, (1 - q.y) * 540, q.z]; };
+  st.note = (o = {}) => st.label('DIAGRAM: DETAILS SIMPLIFIED', { x: 110, y: 1010, size: 22, color: DIM, in: .2, ...o, ...(short ? { x: W / 2, y: 1290, align: 'center', size: 30, short: { size: 30 } } : {}) });
+  st.project = v => { const q = v.clone().project(cam); return [(q.x + 1) * W / 2, (1 - q.y) * H / 2, q.z]; };
   // a measuring line between two 3D points
   st.measure = (a, b, o = {}) => { const it = { m: [a, b], in: 0, out: 1e9, ...o, p: el('path', { fill: 'none', stroke: o.color ?? PALE, 'stroke-width': 3 }) }; items.push(it); return it; };
-  st.look = (pos, aim, fov) => { cam.position.copy(pos); if (fov && fov !== cam.fov) { cam.fov = fov; cam.updateProjectionMatrix(); } cam.lookAt(aim); cam.updateMatrixWorld(); };
+  st.look = (pos, aim, fov) => { if (short) { pos = pos.clone().sub(aim).multiplyScalar(st.tall.back).add(aim); fov = (fov ?? 30) * st.tall.fov; } cam.position.copy(pos); if (fov && fov !== cam.fov) { cam.fov = fov; cam.updateProjectionMatrix(); } cam.lookAt(aim); cam.updateMatrixWorld(); };
   st.focus = (point, aper = 0, max = 9) => { if (!post) st.post(); post.dof.focus = Math.max(.1, cam.position.distanceTo(point)); post.dof.aper = aper; post.dof.maxCoc = aper ? max : 0; };
   // keys: [second, position, aim, fov?]; eased from one to the next
   st.path = (t, keys) => { let i = 0; while (i < keys.length - 2 && t > keys[i + 1][0]) i++; const a = keys[i], b = keys[i + 1] ?? a, x = clamp((t - a[0]) / Math.max(.001, b[0] - a[0])), k = x * x * (3 - 2 * x); st.look(a[1].clone().lerp(b[1], k), a[2].clone().lerp(b[2], k), lerp(a[3] ?? 30, b[3] ?? 30, k)); };
   st.render = (t, draw) => { time.value = t; R.toneMappingExposure = st.exposure; draw(t); if (!post) st.post(); post.composer.render();
-    for (const it of items) { const k = ease(t, it.in, .4) * (1 - ease(t, it.out - .3, .3)) * (it.k ? it.k(t) : 1);
+    for (const it of items) { let k = ease(t, it.in, .4) * (1 - ease(t, it.out - .3, .3)) * (it.k ? it.k(t) : 1);
       if (it.m) { const [A, B] = it.m.map(f => st.project(typeof f === 'function' ? f(t) : f)), dx = B[0] - A[0], dy = B[1] - A[1], L = Math.hypot(dx, dy) || 1, nx = -dy / L * 16, ny = dx / L * 16, g = ease(t, it.in, .8), X = A[0] + dx * g, Y = A[1] + dy * g; it.p.setAttribute('d', `M${A[0] - nx} ${A[1] - ny}L${A[0] + nx} ${A[1] + ny}M${A[0]} ${A[1]}L${X} ${Y}M${X - nx} ${Y - ny}L${X + nx} ${Y + ny}`); it.p.style.opacity = k; continue; }
-      let x = it.x, y = it.y; if (it.at) { const [px, py] = st.project(typeof it.at === 'function' ? it.at(t) : it.at), h = it.size ?? 44; const f = v => typeof v === 'function' ? v(t) : v; x = px + f(it.dx); y = py + f(it.dy);
+      let x = it.x, y = it.y; if (it.at) { const [px, py] = st.project(typeof it.at === 'function' ? it.at(t) : it.at), h = it.size ?? 44; const f = v => typeof v === 'function' ? v(t) : v; x = px + f(it.dx); y = py + f(it.dy); if (short) { if (px < 0 || px > W) k = 0; const w = it.e.offsetWidth, l = it.align === 'center' ? w / 2 : it.align === 'right' ? w : 0; x = Math.max(60 + l, Math.min(W - 60 - w + l, x)); y = Math.max(300, Math.min(960 - h, y)); }
         if (it.line) { const gap = it.align === 'right' ? 18 : -18, mid = y + h * .52; it.p.setAttribute('d', it.align === 'center' ? `M${px} ${py}L${px} ${y > py ? y - 14 : y + h + 10}` : `M${px} ${py}L${px} ${mid}L${x + gap} ${mid}`); it.c.setAttribute('cx', px); it.c.setAttribute('cy', py); it.p.style.opacity = it.c.style.opacity = k; } }
       it.e.style.opacity = k; it.e.style.left = x + 'px'; it.e.style.top = y + 'px'; it.e.style.transform = `translate(${it.align === 'center' ? '-50%' : it.align === 'right' ? '-100%' : '0'},${it.at ? 0 : 14 * (1 - k)}px)`; } };
   return st;
