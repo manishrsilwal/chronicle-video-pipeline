@@ -178,7 +178,7 @@ export const Photo: React.FC<{scene: PhotoScene}> = ({scene}) => {
 };
 
 /** a Short's small print: where the picture comes from, or that it is drawn */
-const SOURCE: React.CSSProperties = {position: 'absolute', left: 64, maxWidth: 800, fontFamily: F.mono, fontWeight: 600, fontSize: 25, color: C.ink, textShadow: '0 0 4px rgba(0,0,0,0.9), 0 1px 12px rgba(0,0,0,0.9)'};
+const SOURCE: React.CSSProperties = {position: 'absolute', right: 180, maxWidth: 800, textAlign: 'right', fontFamily: F.mono, fontWeight: 600, fontSize: 25, color: C.ink, textShadow: '0 0 4px rgba(0,0,0,0.9), 0 1px 12px rgba(0,0,0,0.9)'};
 
 const PrintLabel: React.FC<{label: string; sub?: string; k: number; floating?: boolean; inset?: {x: number; y: number}}> = ({label, sub, k, floating, inset}) => {
   const {layout, episode, clear} = useBeat();
@@ -194,7 +194,7 @@ const PrintLabel: React.FC<{label: string; sub?: string; k: number; floating?: b
   // the muted look keeps the caption small and in the corner, so it doesn't compete with the picture
   if (episode.look === 'mono' && layout.format === 'wide')
     return <div style={{position: 'absolute', left: inset?.x ?? 84, bottom: inset?.y ?? 70, padding: '9px 16px', background: C.plate, fontFamily: F.mono, fontWeight: 600, fontSize: 25, letterSpacing: 1.2, color: C.ink, opacity: k}}>{[label, sub].filter(Boolean).join(' · ').toUpperCase()}</div>;
-  // on a Short the middle belongs to the captions: the source stands small in the lower left corner, clear of the buttons on the right
+  // on a Short the middle belongs to the captions: the source stands small at the lower right, just left of the app's buttons (the last 160 px)
   if (short) return <div style={{...SOURCE, top: 1366, opacity: 0.8 * k * clear}}>{[label, sub].filter(Boolean).join(' · ')}</div>;
   return (
     <div style={{position: 'absolute', left: content.x + content.w / 2, top: content.y + content.h - 40, transform: 'translate(-50%, -100%)', background: C.plate, borderRadius: 4}}>
