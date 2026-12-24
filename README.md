@@ -4,9 +4,11 @@
 
 ![Six frames from finished videos: 3D reconstructions of the Hindenburg, sea mines, and a diagram of a ship in a minefield](docs/frames.jpg)
 
-It runs the YouTube channel [Scribe of the Hour](https://www.youtube.com/@ScribeOfTheHour). Two videos made with it:
-- [What Lit the Hindenburg?](https://youtu.be/zd1Hg_LWkDk)
-- [This Tanker Hit a Mine, Then Led Its Own Escorts](https://youtu.be/aauoEEZZD44)
+It runs the YouTube channel [Scribe of the Hour](https://www.youtube.com/@ScribeOfTheHour). Videos made with it:
+
+<!-- videos -->
+- [This Tanker Hit a Mine, Then Led Its Own Escorts (Tanker War, 1987)](https://youtu.be/aauoEEZZD44)
+<!-- /videos -->
 
 ## The problem
 
@@ -43,6 +45,8 @@ flowchart LR
 **How it was made:** designed and directed by [Manish Raj Silwal](https://github.com/manishrsilwal), written with Claude Code as a coding partner (see the co-author line on the commits).
 
 **Limits:** built for one Mac and one channel. Needs your own API keys. The fact check lowers the risk of mistakes but doesn't remove it: a person still reviews every video.
+
+**Licence:** [PolyForm Noncommercial 1.0.0](LICENSE.md): read, run and change it for any noncommercial purpose. Third-party parts keep their own terms ([THIRD_PARTY.md](THIRD_PARTY.md)).
 
 ---
 
