@@ -11,8 +11,6 @@ It runs the YouTube channel [Scribe of the Hour](https://www.youtube.com/@Scribe
 - [Is the Molasses Tank Still Under a Boston Ballfield?](https://youtu.be/fswkOwLXNeE)
 <!-- /videos -->
 
-**Try the quote check** in the browser on [my Lab page](https://manishrajsilwal.xyz/lab/), or read [how Chronicle is built](https://manishrajsilwal.xyz/lab/chronicle/).
-
 ## The problem
 
 Language models write convincing history that is sometimes wrong. A wrong line in a video can't be edited after upload. So the pipeline treats every script as unproven until it passes a check.
