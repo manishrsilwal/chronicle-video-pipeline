@@ -181,7 +181,8 @@ export const EpisodeComp: React.FC<EpisodeProps> = (props) => {
                 <SceneSwitch scene={beat.scene} />
               ) : (
                 shotWindows(beat, makeAt(words), w.end - w.start).map((s, j) => {
-                  const a = Math.round(s.start * fps), z = Math.round(s.end * fps), o = a / fps;
+                  // the last shot runs to the beat's own last frame: rounding it separately could leave one empty frame before the next beat
+                  const a = Math.round(s.start * fps), z = j === beat.shots!.length ? len : Math.round(s.end * fps), o = a / fps;
                   const own = words.map((x) => ({...x, a: x.a - o, b: x.b - o}));
                   return z <= a ? null : (
                     <Sequence key={j} from={a} durationInFrames={z - a} name={`shot ${j + 1} (${s.scene.type})`}>
