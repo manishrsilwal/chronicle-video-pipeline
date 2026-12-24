@@ -184,7 +184,7 @@ Rules:
 - Draw only what the sources say. Mark anything schematic (positions, counts) in a comment at the top of the scene file.
 - The clip is timed to the beat's narration, so re-render it after the voice is redone.
 
-Example: `episodes/_recon-test` (the Bridgeton mine, 24 July 1987).
+Example scenes are in the channel repository, under `episodes/<slug>/recon/`.
 
 ## Keeping your channel out of the engine
 
