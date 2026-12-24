@@ -148,14 +148,17 @@ export const addCaptions = async (videoId: string, srtFile: string, language = '
 export const updateDescription = async (videoId: string, title: string, description: string, categoryId = '27') =>
   yt('PUT', 'https://www.googleapis.com/youtube/v3/videos?part=snippet', {id: videoId, snippet: {title: title.slice(0, 100), description: description.slice(0, 4900), categoryId}});
 
-/** make public now, or schedule (publishAt needs the video to stay private until then) */
-export const publish = async (videoId: string, at?: string) => {
-  const status = at ? {privacyStatus: 'private', publishAt: new Date(at).toISOString(), selfDeclaredMadeForKids: false} : {privacyStatus: 'public', selfDeclaredMadeForKids: false};
+const setStatus = async (videoId: string, status: Record<string, unknown>) => {
   // the update resets every status field it doesn't name: keep embedding, like counts and the synthetic-media declaration as uploaded
   const cur = await yt('GET', `https://www.googleapis.com/youtube/v3/videos?part=status&id=${videoId}`);
   const {containsSyntheticMedia = false, embeddable = true, publicStatsViewable = true} = cur.items?.[0]?.status ?? {};
-  return yt('PUT', 'https://www.googleapis.com/youtube/v3/videos?part=status', {id: videoId, status: {...status, containsSyntheticMedia, embeddable, publicStatsViewable}});
+  return yt('PUT', 'https://www.googleapis.com/youtube/v3/videos?part=status', {id: videoId, status: {...status, selfDeclaredMadeForKids: false, containsSyntheticMedia, embeddable, publicStatsViewable}});
 };
+/** make public now, or schedule (publishAt needs the video to stay private until then) */
+export const publish = (videoId: string, at?: string) => setStatus(videoId, at ? {privacyStatus: 'private', publishAt: new Date(at).toISOString()} : {privacyStatus: 'public'});
+/** private with no publish time: a replaced upload must not go public next to the new one */
+export const unschedule = (videoId: string) => setStatus(videoId, {privacyStatus: 'private'});
+export const statusOf = async (videoId: string) => (await yt('GET', `https://www.googleapis.com/youtube/v3/videos?part=status,snippet,contentDetails&id=${videoId}`)).items?.[0];
 
 /** custom thumbnails need a verified channel (phone check in YouTube Studio) */
 export const setThumbnail = async (videoId: string, jpg: string) => {
