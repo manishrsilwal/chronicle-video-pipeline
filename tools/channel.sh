@@ -17,7 +17,7 @@ case "$1" in
     msg=${2:-"update channel files"}
     list=$(mktemp)
     for f in config/channel.json queue.json scripts/lib/models.fixture.json public/brand/icon.png public/brand/outro public/brand/music/channel \
-             episodes/[!_]*/*.json episodes/[!_]*/*.md episodes/[!_]*/script.txt episodes/[!_]*/img episodes/[!_]*/video \
+             episodes/[!_]*/*.json episodes/[!_]*/*.md episodes/[!_]*/script.txt episodes/[!_]*/img episodes/[!_]*/video episodes/[!_]*/thumbnail \
              episodes/[!_]*/recon/*.py episodes/[!_]*/recon/*/*.py episodes/[!_]*/recon/*/*.json \
              episodes/[!_]*/recon/*.js episodes/[!_]*/recon/*/scene.js; do
       [ -e "$f" ] || continue
