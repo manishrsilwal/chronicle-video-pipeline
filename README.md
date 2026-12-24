@@ -205,7 +205,6 @@ export default st => {                            // build once
 - Everything must be a function of `t`: frames are drawn out of order.
 - `--stills` saves eight frames in `recon/<asset>/out/probe-wide`; `PROBE=2.4,6 npm run recon -- … --stills` picks the seconds.
 - Next to `scene.js`, a `data.json`, `.jpg` or `.png` is copied along; scripts directly in `recon/` are shared by all scenes.
-- 9:16 has no 3D layout yet: a Short still needs `scene.py`.
 
 Two smaller tools film with the same library: `tools/photo-depth` (a camera move through a still photo) and `tools/route-map` (a journey on a globe). Their READMEs say when to use them.
 
