@@ -101,9 +101,9 @@ const EndCard: React.FC<{props: EpisodeProps; t: number}> = ({props, t}) => {
   const short = props.format === 'short';
   const names = [...new Set(props.credits.map((c) => [c.author, c.license].filter(Boolean).join(', ')).filter(Boolean))];
   const lines = names.length ? ['Images: ' + names.slice(0, 6).join('; '), 'Sources and full credits in the description'] : ['Sources in the description'];
-  // on a Short the credits stand below the handle badge, where the captions were, so they can be larger
+  // on a Short the credits stand where the captions were, small
   const credits = (
-    <div style={{...(short ? {position: 'absolute', left: 140, top: 1150, width: 800} : {marginTop: 24, width: 1100}), textAlign: 'center', fontFamily: F.mono, fontWeight: 500, fontSize: short ? 25 : 17, lineHeight: short ? 1.35 : 1.5, color: C.grey, opacity: on(t, 0.6)}}>
+    <div style={{...(short ? {position: 'absolute', left: 140, top: 1110, width: 800} : {marginTop: 24, width: 1100}), textAlign: 'center', fontFamily: F.mono, fontWeight: 500, fontSize: short ? 20 : 17, lineHeight: short ? 1.35 : 1.5, color: C.grey, opacity: on(t, 0.6)}}>
       {lines.map((l, i) => (
         <div key={i}>{l}</div>
       ))}

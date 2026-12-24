@@ -48,7 +48,7 @@ export type Layout = {
   /** where scene content goes; text must stay inside */
   content: Box;
   headerY: number;
-  pill: {x: number; y: number; anchor: 'center' | 'right'};
+  pill: {x: number; y: number; anchor: 'left' | 'right'};
   captionY: number;
   captionSize: number;
   scale: number;
@@ -57,7 +57,7 @@ export type Layout = {
 // Short: text stays inside x 120-940, y 288-1248 (clear of the Shorts UI); captions sit at y 1216 like earlier episodes.
 export const layoutFor = (format: Format): Layout =>
   format === 'short'
-    ? {format, W: 1080, H: 1920, content: {x: 140, y: 420, w: 800, h: 600}, headerY: 296, pill: {x: 540, y: 1062, anchor: 'center'}, captionY: 1216, captionSize: 50, scale: 1}
+    ? {format, W: 1080, H: 1920, content: {x: 140, y: 420, w: 800, h: 600}, headerY: 296, pill: {x: 64, y: 226, anchor: 'left'}, captionY: 1216, captionSize: 50, scale: 1}
     : {format, W: 1920, H: 1080, content: {x: 260, y: 170, w: 1400, h: 640}, headerY: 64, pill: {x: 1860, y: 44, anchor: 'right'}, captionY: 965, captionSize: 46, scale: 1};
 
 export const SIZES = {short: {width: 1080, height: 1920}, wide: {width: 1920, height: 1080}} as const;

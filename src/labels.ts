@@ -1,7 +1,7 @@
 // Text fitting for the 9:16 layout: the opening line and the map labels. Pure, checked by scripts/lib/labels.check.ts.
 import {clamp, seg} from './anim';
 
-/** where text may stand in a Short: clear of the Shorts buttons, the header above and the handle badge below */
+/** where text may stand in a Short: clear of the Shorts buttons, the header above and the captions below */
 export const SAFE = {x0: 120, x1: 960, y0: 440, y1: 1040};
 /** Archivo capitals at the heavy weights we use, in em per character */
 const CAP = 0.7;

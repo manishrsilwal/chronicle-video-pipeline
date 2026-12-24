@@ -177,13 +177,16 @@ export const Photo: React.FC<{scene: PhotoScene}> = ({scene}) => {
   );
 };
 
+/** a Short's small print: where the picture comes from, or that it is drawn */
+const SOURCE: React.CSSProperties = {position: 'absolute', left: 64, maxWidth: 800, fontFamily: F.mono, fontWeight: 600, fontSize: 25, color: C.ink, textShadow: '0 0 4px rgba(0,0,0,0.9), 0 1px 12px rgba(0,0,0,0.9)'};
+
 const PrintLabel: React.FC<{label: string; sub?: string; k: number; floating?: boolean; inset?: {x: number; y: number}}> = ({label, sub, k, floating, inset}) => {
   const {layout, episode, clear} = useBeat();
   const short = layout.format === 'short';
   const inner = (
-    <div style={{textAlign: 'center', padding: floating ? '12px 22px' : '10px 8px 12px', opacity: floating ? k * clear : k}}>
-      <div style={{fontFamily: floating ? F.sans : F.mono, fontWeight: floating ? 800 : 600, fontSize: floating ? (short ? 48 : 40) : short ? 34 : 22, lineHeight: short ? 1.15 : undefined, textWrap: short ? 'balance' : undefined, color: floating ? C.ink : C.bg, letterSpacing: floating ? 0 : 0.5}}>{label}</div>
-      {sub && <div style={{fontFamily: F.mono, fontWeight: 600, fontSize: short ? (floating ? 34 : 30) : floating ? 22 : 18, color: floating ? C.amber : C.red, marginTop: 4}}>{sub}</div>}
+    <div style={{textAlign: 'center', padding: floating ? '12px 22px' : '10px 8px 12px', opacity: k}}>
+      <div style={{fontFamily: floating ? F.sans : F.mono, fontWeight: floating ? 800 : 600, fontSize: floating ? 40 : short ? 34 : 22, lineHeight: short ? 1.15 : undefined, textWrap: short ? 'balance' : undefined, color: floating ? C.ink : C.bg, letterSpacing: floating ? 0 : 0.5}}>{label}</div>
+      {sub && <div style={{fontFamily: F.mono, fontWeight: 600, fontSize: short ? 30 : floating ? 22 : 18, color: floating ? C.amber : C.red, marginTop: 4}}>{sub}</div>}
     </div>
   );
   if (!floating) return inner;
@@ -191,8 +194,10 @@ const PrintLabel: React.FC<{label: string; sub?: string; k: number; floating?: b
   // the muted look keeps the caption small and in the corner, so it doesn't compete with the picture
   if (episode.look === 'mono' && layout.format === 'wide')
     return <div style={{position: 'absolute', left: inset?.x ?? 84, bottom: inset?.y ?? 70, padding: '9px 16px', background: C.plate, fontFamily: F.mono, fontWeight: 600, fontSize: 25, letterSpacing: 1.2, color: C.ink, opacity: k}}>{[label, sub].filter(Boolean).join(' · ').toUpperCase()}</div>;
+  // on a Short the middle belongs to the captions: the source stands small in the lower left corner, clear of the buttons on the right
+  if (short) return <div style={{...SOURCE, top: 1366, opacity: 0.8 * k * clear}}>{[label, sub].filter(Boolean).join(' · ')}</div>;
   return (
-    <div style={{position: 'absolute', left: content.x + content.w / 2, top: content.y + content.h - 40, transform: 'translate(-50%, -100%)', background: C.plate, borderRadius: 4, ...(short ? {width: 'max-content', maxWidth: content.w, opacity: clear} : {})}}>
+    <div style={{position: 'absolute', left: content.x + content.w / 2, top: content.y + content.h - 40, transform: 'translate(-50%, -100%)', background: C.plate, borderRadius: 4}}>
       {inner}
     </div>
   );
@@ -396,7 +401,7 @@ export const Broll: React.FC<{scene: BrollScene; aiTag: string; reconTag: string
       <Big big={scene.big} />
       <Tag tag={scene.tag} film={film} />
       {(isAi || recon) && (
-        <div style={{position: 'absolute', ...(layout.format === 'short' ? {left: 540, top: 1008, transform: 'translateX(-50%)', whiteSpace: 'nowrap'} : {right: 60, top: 140}), fontFamily: F.mono, fontWeight: 500, fontSize: layout.format === 'short' ? 30 : 18, color: 'rgba(236,230,216,0.75)', background: 'rgba(10,12,17,0.6)', padding: '3px 8px'}}>
+        <div style={layout.format === 'short' ? {...SOURCE, top: 1330, opacity: 0.8} : {position: 'absolute', right: 60, top: 140, fontFamily: F.mono, fontWeight: 500, fontSize: 18, color: 'rgba(236,230,216,0.75)', background: 'rgba(10,12,17,0.6)', padding: '3px 8px'}}>
           {recon ? reconTag : aiTag}
         </div>
       )}

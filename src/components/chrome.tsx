@@ -149,8 +149,16 @@ export const Opener: React.FC<{lines: string[]; t: number}> = ({lines, t}) => {
 /** the channel's handle badge, visible the whole video */
 export const HandlePill: React.FC<{layout: Layout; handle: string; opacity?: number}> = ({layout, handle, opacity = 1}) => {
   const {pill} = layout;
+  // on a Short: small in the top left corner, out of the way of the captions
+  if (layout.format === 'short')
+    return (
+      <div style={{position: 'absolute', left: pill.x, top: pill.y, display: 'flex', alignItems: 'center', gap: 12, opacity: 0.8 * opacity}}>
+        <Img src={staticFile(brand.icon)} style={{width: 38, height: 38, borderRadius: 6}} />
+        <span style={{fontFamily: F.mono, fontWeight: 600, fontSize: 25, color: C.ink, textShadow: '0 0 4px rgba(0,0,0,0.9), 0 1px 12px rgba(0,0,0,0.9)'}}>{handle}</span>
+      </div>
+    );
   const w = 358;
-  const left = pill.anchor === 'center' ? pill.x - w / 2 : pill.x - w;
+  const left = pill.x - w;
   return (
     <div
       style={{

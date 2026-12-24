@@ -20,7 +20,7 @@ const noBadPixels = post => { const m = post.dof.coc.material, a = 'vec3 col = t
     void main(){`).replace(a, `${a} if (bad(col)) { vec2 px = 1. / vec2(textureSize(tColor, 0)); vec3 s = vec3(0.); float n = 0.;
       for (int y = -2; y <= 2; y++) for (int x = -2; x <= 2; x++) { vec3 q = texture2D(tColor, vUv + vec2(x, y) * px).rgb; if (!bad(q)) { s += q; n += 1.; } } col = s / max(n, 1.); }`); m.needsUpdate = true; };
 
-// The page's own size decides the format. In a 9:16 Short (st.short) the centre of the shot sits at y 700, clear of the handle and
+// The page's own size decides the format. In a 9:16 Short (st.short) the centre of the shot sits at y 700, clear of the
 // captions below it; st.tall = { back, fov } moves every camera back and widens it; a label's `short: {…}` replaces its settings.
 export function makeStage(words, allowed) {
   const W = innerWidth, H = innerHeight, short = H > W;
@@ -86,7 +86,7 @@ export function makeStage(words, allowed) {
   // a painted sign on a wall: its words must be in the labels too; draw(g, w, h) adds the picture
   st.sign = (text, x, y, z, w, h, draw, size = .2) => { if (!allowed.includes(text)) throw new Error(`"${text}" is not in this asset's labels`); const c = document.createElement('canvas'); c.width = 1024; c.height = Math.round(1024 * h / w); const g = c.getContext('2d'), W = c.width, H = c.height; g.fillStyle = '#e9e2d0'; g.fillRect(0, 0, W, H); g.strokeStyle = g.fillStyle = '#1b222b'; g.lineWidth = 18; g.strokeRect(28, 28, W - 56, H - 56); g.textAlign = 'center'; g.font = `800 ${Math.round(H * size)}px Archivo, sans-serif`; g.fillText(text, W / 2, H * .87); draw(g, W, H);
     const m = new THREE.CanvasTexture(c); m.colorSpace = THREE.SRGBColorSpace; m.anisotropy = 8; const o = st.mesh(new THREE.BoxGeometry(w, h, .03), new THREE.MeshStandardMaterial({ map: m, roughness: .45, emissive: 0xffffff, emissiveMap: m, emissiveIntensity: 0 }), x, y, z); return o; };
-  st.note = (o = {}) => st.label('DIAGRAM: DETAILS SIMPLIFIED', { x: 110, y: 1010, size: 22, color: DIM, in: .2, ...o, ...(short ? { x: W / 2, y: 1290, align: 'center', size: 30, short: { size: 30 } } : {}) });
+  st.note = (o = {}) => st.label('DIAGRAM: DETAILS SIMPLIFIED', { x: 110, y: 1010, size: 22, color: DIM, in: .2, ...o, ...(short ? { x: 64, y: 1368, align: 'left', size: 24, short: { size: 24 } } : {}) });
   st.project = v => { const q = v.clone().project(cam); return [(q.x + 1) * W / 2, (1 - q.y) * H / 2, q.z]; };
   // a measuring line between two 3D points
   st.measure = (a, b, o = {}) => { const it = { m: [a, b], in: 0, out: 1e9, ...o, p: el('path', { fill: 'none', stroke: o.color ?? PALE, 'stroke-width': 3 }) }; items.push(it); return it; };
