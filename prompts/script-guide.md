@@ -28,14 +28,14 @@ Set `"look": "mono"`: pictures go near-greyscale and the one accent colour (ambe
 
 ## Length
 
-- Set `"tone"`: `grave` (deaths, disasters; slow, measured), `neutral` (most stories) or `brisk` (odd or light stories, no deaths at their centre). The voice stays Enzo; the tone sets the delivery and pace (`config/channel.json` gemini.tones).
+- Set `"tone"`: `grave` (deaths, disasters; slow, measured), `neutral` (most stories) or `brisk` (odd or light stories, no deaths at their centre). The voice stays the same; the tone sets the delivery and pace (`config/channel.json` gemini.tones).
 - Short: 95–115 spoken words if grave, 120–146 if neutral, 135–164 if brisk (≈ 50–60 s). 5–8 beats; a beat is one idea, 1–2 sentences, 4–12 s.
 - Long-form: 900–1,500 words, 30–60 beats. Use `title` beats as chapter cards, with empty narration: `{"id": "ch2", "say": "", "scene": {"type": "title", "kicker": "Chapter 2", "title": "The first convoy"}}`. **Never have the narrator read a chapter number or name.** The card is a silent break of about three seconds while the music lifts; the pipeline opens the pause in the recording. The next line starts the new scene and doesn't repeat the title.
 - Write for the ear: short sentences, numbers as they are said. Avoid parentheses, abbreviations and symbols in `say` (write "metres", not "m").
 
 ## Voice direction
 
-Give the voice a direction written for this story in `"voice": {"style": "…"}` (it replaces the tone's default). Three parts, two or three sentences: the tone's delivery and pace in plain words, one picture from the story's own world for the voice to sit in, and "no hype, no sing-song". Example for a 1904 police-records story: "Gritty, understated documentary narrator. Calm, slightly dry and crisp, like pulling dusty Victorian charge books off a police shelf. Brisk conversational pace, no hype, no sing-song." Don't name a speed in numbers, a person to imitate, an accent, or a voice: the voice is always Enzo and the pace comes from the tone.
+Give the voice a direction written for this story in `"voice": {"style": "…"}` (it replaces the tone's default). Three parts, two or three sentences: the tone's delivery and pace in plain words, one picture from the story's own world for the voice to sit in, and "no hype, no sing-song". Example for a 1904 police-records story: "Gritty, understated documentary narrator. Calm, slightly dry and crisp, like pulling dusty Victorian charge books off a police shelf. Brisk conversational pace, no hype, no sing-song." Don't name a speed in numbers, a person to imitate, an accent, or a voice: the voice is set in the config and the pace comes from the tone.
 
 One narration, read in one go: the pipeline joins every beat's `tts` (or `say`) into a single script and voices it in one request, for long videos too. So write it as one continuous story: the end of a beat must lead into the next, also across a silent chapter card. Never prepare it in parts.
 

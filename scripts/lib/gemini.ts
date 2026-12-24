@@ -270,9 +270,9 @@ export const parseGeminiAnswer = (text: string): GeminiAnswer => {
 /* ---------------- voice ---------------- */
 // Gemini TTS now runs on the Interactions API (POST /v1beta/interactions); plain fetch, no SDK needed.
 
-/** "Kore" stays as is; a voice_/voicekey_ id stays as is; anything else (e.g. "Enzo") is looked up in the voice library */
+/** "Kore" stays as is; a voice_/voicekey_ id stays as is; anything else (a voice name) is looked up in the voice library */
 export const resolveVoice = async (name: string) => {
-  if (PREBUILT.has(name) || /^voice(key)?_/.test(name) || name.includes('/') || /^[a-z]{2}-[a-z]{2}-[a-z0-9-]+$/.test(name)) return name; // already an id, e.g. en-us-enzo
+  if (PREBUILT.has(name) || /^voice(key)?_/.test(name) || name.includes('/') || /^[a-z]{2}-[a-z]{2}-[a-z0-9-]+$/.test(name)) return name; // already an id
   const j = await api('GET', `/voices?search=${encodeURIComponent(name)}&page_size=50`);
   const voices: {id: string; display_name?: string; language_code?: string; accent?: string; gender?: string; description?: string}[] = j.voices ?? [];
   const hit = voices.find((v) => (v.display_name ?? '').toLowerCase() === name.toLowerCase()) ?? voices.find((v) => (v.display_name ?? '').toLowerCase().startsWith(name.toLowerCase()));

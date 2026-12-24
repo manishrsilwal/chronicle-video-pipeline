@@ -1,10 +1,52 @@
 # chronicle
 
-A pipeline for **fact-checked history videos**: topic → script → fact check → images → Gemini voice → word timings → Remotion render, as a **9:16 Short and a 16:9 video from the same beats**, in an archive light-table look (amber header plates, ink-route maps, stamps, word captions on Shorts (long videos carry the .srt as YouTube captions instead), handle badge, logo outro).
+**Turns a history topic into a finished, fact-checked video:** research, script, fact check, licensed images, narration, captions, animation and upload, for both YouTube (16:9) and Shorts/Reels/TikTok (9:16).
 
-What sets it apart: every claim in the script is checked against quoted sources before anything is voiced, and a script that fails the check never reaches the voice. Quotes must be found word for word, images must carry a free licence, and AI footage is labelled on screen.
+![Six frames from finished videos: 3D reconstructions of the Hindenburg, sea mines, and a diagram of a ship in a minefield](docs/frames.jpg)
 
-It was built for the YouTube channel Scribe of the Hour, which still runs on it, and works for any documentary or history channel.
+It runs the YouTube channel [Scribe of the Hour](https://www.youtube.com/@ScribeOfTheHour). Two videos made with it:
+- [What Lit the Hindenburg?](https://youtu.be/zd1Hg_LWkDk)
+- [This Tanker Hit a Mine, Then Led Its Own Escorts](https://youtu.be/aauoEEZZD44)
+
+## The problem
+
+Language models write convincing history that is sometimes wrong. A wrong line in a video can't be edited after upload. So the pipeline treats every script as unproven until it passes a check.
+
+## How it works
+
+```mermaid
+flowchart LR
+  A[Topic] --> B[Research<br/>Wikipedia + cited pages]
+  B --> C[Script<br/>LLM, JSON schema]
+  C --> D{Fact check<br/>quote found word for word?}
+  D -- no --> C
+  D -- yes --> E[Images<br/>free licences only]
+  E --> F[Voice<br/>Gemini TTS]
+  F --> G[Word timings<br/>whisper.cpp]
+  G --> H[Render<br/>Remotion + Three.js]
+  H --> I[Private upload<br/>human review]
+```
+
+## Parts worth a look
+
+| Part | What it does | Code |
+|---|---|---|
+| **Fact-check gate** | Lists every claim, asks for a quote that supports it, then checks that the quote really is in the source. A script that fails never reaches the voice | `scripts/lib/grounded.ts` |
+| **Word alignment** | Matches the script to the recording with dynamic programming, so captions and animations land on the spoken word. Handles "seven twenty-five" heard as "7.25" | `scripts/lib/core.ts` |
+| **3D scenes** | Reconstructions of moments nobody filmed, on one shared Three.js stage, timed to the narration | `scripts/recon3d/` |
+| **Partial re-render** | Renders only the changed scenes and swaps them into the finished video | `scripts/cli.ts` |
+| **Viewer test** | AI viewers watch a Short's frames and say where they would swipe away. An opinion, never a reason to change a sourced fact | `scripts/lib/viewer.ts` |
+| **Safe by default** | Uploads are private, and nothing goes public without a person's command | `scripts/lib/youtube.ts` |
+
+**Built with** TypeScript, Remotion (React), Three.js, Python, whisper.cpp, Gemini TTS, Claude, and the YouTube and Meta APIs.
+
+**How it was made:** designed and directed by [Manish Raj Silwal](https://github.com/manishrsilwal), written with Claude Code as a coding partner (see the co-author line on the commits).
+
+**Limits:** built for one Mac and one channel. Needs your own API keys. The fact check lowers the risk of mistakes but doesn't remove it: a person still reviews every video.
+
+---
+
+# Using it
 
 ## Make it your channel
 
@@ -39,7 +81,7 @@ What it does, in order:
 2. **Images**: searches Wikimedia Commons and keeps only public-domain / CC0 / CC BY / CC BY-SA files ≥ 1000 px. The script may use only those, so no invented file names.
 3. **Script** with the full brief and the past-episodes log (so hooks and structure don't repeat).
 4. **Fact-check**: every claim in the narration and on screen is pulled out and checked against the sources; a claim counts as confirmed only with a word-for-word quote that the pipeline finds in a source. Contradicted claims are corrected, unconfirmed ones cut, the script re-checked: up to 3 rounds. If more than a few claims still fail, the topic stops and is marked failed. Nothing half-checked is rendered.
-5. Voice (Enzo) → word timings → check → storyboard → render. A long video gets 3 Shorts, each fact-checked again.
+5. Voice → word timings → check → storyboard → render. A long video gets 3 Shorts, each fact-checked again.
 6. **Private upload** with title, description (chapters, sources, credits), English captions and the AI-content flag. The Short descriptions link to the long video.
 7. `out/REPORT.md` lists what to spot-check, the private links and the publish command.
 
@@ -143,7 +185,7 @@ npm run render -- hindenburg-1937                   # out/<slug>-short.mp4 and -
 
 `npm run all -- <slug>` does images → voice → align → render in one go. `npm run studio -- <slug>` opens Remotion Studio to scrub through it.
 
-The voice is set in `config/channel.json` (`voiceName`, default `Enzo`). Library voices are looked up by name; `npm run voices -- Enzo` lists matches and their ids if the lookup picks the wrong one (paste the id into `voiceName`).
+The voice is set in `config/channel.json` (`voiceName`, default `Kore`). Library voices are looked up by name; `npm run voices -- <name>` lists matches and their ids if the lookup picks the wrong one (paste the id into `voiceName`).
 
 Using audio you made in AI Studio, or your own recording? `npm run voice -- <slug> --file "~/Downloads/Generated Audio.wav"`. The audio has to follow the script; `align` warns you if it doesn't.
 

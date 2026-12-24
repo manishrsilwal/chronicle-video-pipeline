@@ -25,7 +25,7 @@
  *   npm run images -- --search "query"           find Commons files you can use
  *   npm run voice  -- <slug> [--file x.wav]      Gemini TTS -> narration.wav (or import an AI Studio / own recording)
  *   npm run voice  -- <slug> --script            only write NARRATION.md: the whole tagged narration in one block
- *   npm run voices -- [search]                   list Gemini voices (prebuilt + library), e.g. npm run voices -- Enzo
+ *   npm run voices -- [search]                   list Gemini voices (prebuilt + library), e.g. npm run voices -- Kore
  *   npm run align  -- <slug> [--estimate]        word timings with whisper.cpp (first run downloads it)
  *   npm run check  -- <slug>                     lint the episode before rendering
  *   npm run render -- <slug> --draft --only=ropes,tail   a quick look at just these beats → out/<slug>-<format>-draft-part.mp4

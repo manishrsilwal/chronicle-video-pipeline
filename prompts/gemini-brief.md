@@ -11,7 +11,7 @@ topic.md (human brief + research)
    → YOU: episode.json + facts + image queries + Veo prompts
    → human verifies every fact
    → images step: downloads the Wikimedia Commons files you named, records author + licence
-   → voice step: Gemini TTS reads every beat's "say" text in one voice (Enzo)
+   → voice step: Gemini TTS reads every beat's "say" text in one voice
    → align step: whisper.cpp finds when each word is spoken
    → render step (Remotion): draws every beat as an animated scene, timed to the spoken words
    → outputs: a 9:16 Short (1080×1920) AND a 16:9 video (1920×1080) from the SAME beats,
@@ -97,7 +97,7 @@ You will be given a log of past episodes (titles, first lines, scene sequences).
 
 ## 5. Length and pacing
 
-The narrator (Enzo) reads at the pace of the episode's **tone**.
+The narrator reads at the pace of the episode's **tone**.
 
 Set `"tone"` in episode.json from how serious the story is. The voice stays the same; only the delivery changes:
 
@@ -123,7 +123,7 @@ Write for the ear:
 
 ### Voice direction
 
-Give the voice a direction written for this story in `"voice": {"style": "…"}` (it replaces the tone's default). Three parts, two or three sentences: the tone's delivery and pace in plain words, one picture from the story's own world for the voice to sit in, and "no hype, no sing-song". Example for a 1904 police-records story: "Gritty, understated documentary narrator. Calm, slightly dry and crisp, like pulling dusty Victorian charge books off a police shelf. Brisk conversational pace, no hype, no sing-song." Don't name a speed in numbers, a person to imitate, an accent, or a voice: the voice is always Enzo and the pace comes from the tone.
+Give the voice a direction written for this story in `"voice": {"style": "…"}` (it replaces the tone's default). Three parts, two or three sentences: the tone's delivery and pace in plain words, one picture from the story's own world for the voice to sit in, and "no hype, no sing-song". Example for a 1904 police-records story: "Gritty, understated documentary narrator. Calm, slightly dry and crisp, like pulling dusty Victorian charge books off a police shelf. Brisk conversational pace, no hype, no sing-song." Don't name a speed in numbers, a person to imitate, an accent, or a voice: the voice is set in the config and the pace comes from the tone.
 
 One narration, read in one go: the pipeline joins every beat's `tts` (or `say`) into a single script and voices it in one request, for long videos too. So write it as one continuous story: the end of a beat must lead into the next, also across a silent chapter card. Never prepare it in parts.
 
@@ -246,7 +246,7 @@ What makes a 3D scene work:
 - **A cue word must be the moment the visual belongs to**, not just any matching word: don't cue an "Oct 1968" item on an unrelated "fourteen".
 - **Don't caption photos you haven't seen.** Use neutral labels ("MS Münsterland, Hamburg 1975"), not guesses ("deck view").
 - **A modern photo shown during a historical claim** must say it is modern ("today", "modern satellite image").
-- **No extra fields** (`act`, a top-level `style`, a voice provider or `voiceName`). The pipeline ignores them; the voice is Enzo, set in the channel config. Only `voice.style` is allowed (section 5).
+- **No extra fields** (`act`, a top-level `style`, a voice provider or `voiceName`). The pipeline ignores them; the voice is set in the channel config. Only `voice.style` is allowed (section 5).
 - **Long scripts** (over a Short's word range) set `"formats": ["wide"]`; Shorts are written separately.
 
 ### Long videos: the opening, the look, the ending
