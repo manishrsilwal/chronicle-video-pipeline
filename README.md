@@ -8,6 +8,7 @@ It runs the YouTube channel [Scribe of the Hour](https://www.youtube.com/@Scribe
 
 <!-- videos -->
 - [This Tanker Hit a Mine, Then Led Its Own Escorts (Tanker War, 1987)](https://youtu.be/aauoEEZZD44)
+- [Is the Molasses Tank Still Under a Boston Ballfield?](https://youtu.be/fswkOwLXNeE)
 <!-- /videos -->
 
 ## The problem
