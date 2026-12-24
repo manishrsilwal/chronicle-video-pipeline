@@ -194,7 +194,7 @@ export default st => {                            // build once
 };
 ```
 
-- The stage has: `sky`, `field`, `sea`, `sun`, `fill`, `lamp`, `flames` (fire, or smoke and spray with `smoke: true`), `spark`, `rope`, `label`, `measure`, `note`, `path` (camera keys), `focus`, and `person()` with `pose` and `run`.
+- The stage has: `sky`, `field`, `sea`, `sun`, `fill`, `lamp`, `flames` (fire, or smoke and spray with `smoke: true`), `spark`, `rope`, `label`, `measure`, `note`, `path` (camera keys), `focus`, `sign` (a painted wall sign), and `person()` with `pose`, `run` and `hand`; `blend()` mixes two poses and `crouch()` bends the knees with the feet on the ground.
 - `label()` stops on any text missing from the asset's `labels`, as `T()` does.
 - Everything must be a function of `t`: frames are drawn out of order.
 - `--stills` saves eight frames in `recon/<asset>/out/probe-wide`; `PROBE=2.4,6 npm run recon -- … --stills` picks the seconds.

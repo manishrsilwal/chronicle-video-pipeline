@@ -73,6 +73,9 @@ export function makeStage(words, allowed) {
   // {x, y} in pixels (left edge, or centre / right with align), or at = 3D point (or t => point) + dx, dy; line draws a pointer to the point
   st.label = (text, o) => { if (!allowed.includes(text)) throw new Error(`"${text}" is not in this asset's labels`); const e = document.createElement('div'); e.className = 'l'; e.textContent = text; Object.assign(e.style, { fontSize: (o.size ?? 44) + 'px', color: o.color ?? PALE, fontWeight: (o.size ?? 44) > 70 ? 850 : (o.size ?? 44) < 30 ? 600 : 750 }); document.getElementById('t').append(e);
     const it = { in: 0, out: 1e9, dx: 0, dy: 0, align: 'left', ...o, e }; if (o.line) { it.p = el('path', { fill: 'none', stroke: o.color ?? PALE, 'stroke-width': 2.5 }); it.c = el('circle', { r: 6, fill: o.color ?? PALE }); } items.push(it); return it; };
+  // a painted sign on a wall: its words must be in the labels too; draw(g, w, h) adds the picture
+  st.sign = (text, x, y, z, w, h, draw, size = .2) => { if (!allowed.includes(text)) throw new Error(`"${text}" is not in this asset's labels`); const c = document.createElement('canvas'); c.width = 1024; c.height = Math.round(1024 * h / w); const g = c.getContext('2d'), W = c.width, H = c.height; g.fillStyle = '#e9e2d0'; g.fillRect(0, 0, W, H); g.strokeStyle = g.fillStyle = '#1b222b'; g.lineWidth = 18; g.strokeRect(28, 28, W - 56, H - 56); g.textAlign = 'center'; g.font = `800 ${Math.round(H * size)}px Archivo, sans-serif`; g.fillText(text, W / 2, H * .87); draw(g, W, H);
+    const m = new THREE.CanvasTexture(c); m.colorSpace = THREE.SRGBColorSpace; m.anisotropy = 8; const o = st.mesh(new THREE.BoxGeometry(w, h, .03), new THREE.MeshStandardMaterial({ map: m, roughness: .45, emissive: 0xffffff, emissiveMap: m, emissiveIntensity: 0 }), x, y, z); return o; };
   st.note = (o = {}) => st.label('DIAGRAM: DETAILS SIMPLIFIED', { x: 110, y: 1010, size: 22, color: DIM, in: .2, ...o });
   st.project = v => { const q = v.clone().project(cam); return [(q.x + 1) * 960, (1 - q.y) * 540, q.z]; };
   // a measuring line between two 3D points
@@ -91,6 +94,9 @@ export function makeStage(words, allowed) {
 }
 
 /** Someone 1.75 m tall in 1930s clothes, no face. pose(p): legs and arms in radians, forward is +x. */
+// poses: mix two of them, and bend both knees by a while the feet stay under the hips
+export const blend = (p, q, k) => Object.fromEntries([...new Set([...Object.keys(p), ...Object.keys(q)])].map(j => [j, lerp(p[j] ?? 0, q[j] ?? 0, k)]));
+export const crouch = a => ({ lh: a, rh: a, lk: 2 * a, rk: 2 * a, up: -.82 * (1 - Math.cos(a)) });
 export function person({ coat = 0x2a2f38, legs = 0x22262d, skin = 0xb08d72, skirt = false, hat = '', height = 1.75 } = {}) {
   const g = new THREE.Group(), C = mat(coat, .85), L = mat(legs, .85), F = mat(skin, .7), H = mat(hat === 'cap' ? 0xd8d8d2 : 0x1d2026, .8), cap = (r, l, m, p, y, z = 0) => { const o = new THREE.Mesh(new THREE.CapsuleGeometry(r, l, 6, 14), m); o.position.set(0, y, z); o.castShadow = true; p.add(o); return o; };
   const joint = (p, x, y, z) => { const j = new THREE.Group(); j.position.set(x, y, z); p.add(j); return j; };
@@ -102,6 +108,7 @@ export function person({ coat = 0x2a2f38, legs = 0x22262d, skin = 0xb08d72, skir
   const limb = (p, x, y, z, r, a, b, m1, m2, foot) => { const j = joint(p, x, y, z); cap(r, a, m1, j, -a / 2 - r * .4); const k = joint(j, 0, -a - r, 0); cap(r * .78, b, m2, k, -b / 2 - r * .4); const e = new THREE.Mesh(foot ? new THREE.CapsuleGeometry(.042, .15, 4, 10) : new THREE.SphereGeometry(.043, 12, 10), foot ? mat(0x15161a, .5) : F); if (foot) { e.rotation.z = Math.PI / 2; e.position.set(.055, -b - r * 1.35, 0); } else e.position.y = -b - r * 1.5; e.castShadow = true; k.add(e); return [j, k]; };
   const [lh, lk] = limb(hip, 0, -.03, .085, .072, .32, .33, L, L, true), [rh, rk] = limb(hip, 0, -.03, -.085, .072, .32, .33, L, L, true), [ls, le] = limb(chest, 0, .5, .215, .05, .22, .2, C, C), [rs, re] = limb(chest, 0, .5, -.215, .05, .22, .2, C, C);
   g.pose = (p = {}) => { const s = (j, v = 0) => { j.rotation.z = v; }; s(lh, p.lh); s(rh, p.rh); s(lk, -(p.lk ?? 0)); s(rk, -(p.rk ?? 0)); s(ls, p.ls); s(rs, p.rs); s(le, p.le ?? .15); s(re, p.re ?? .15); s(chest, -(p.lean ?? 0)); s(head, p.head ?? 0); ls.rotation.x = -(p.out ?? .07); rs.rotation.x = p.out ?? .07; hip.position.y = .9 + (p.up ?? 0); hip.rotation.z = -(p.tilt ?? 0); };
-  g.run = c => { const s = Math.sin(c), k = Math.cos(c); g.pose({ lh: .15 + .85 * s, rh: .15 - .85 * s, lk: .35 + .95 * Math.max(0, k), rk: .35 + .95 * Math.max(0, -k), ls: -.9 * s, rs: .9 * s, le: 1.5, re: 1.5, lean: .22, up: -.03 + .05 * Math.abs(k) }); };
+  g.running = c => { const s = Math.sin(c), k = Math.cos(c); return { lh: .15 + .85 * s, rh: .15 - .85 * s, lk: .35 + .95 * Math.max(0, k), rk: .35 + .95 * Math.max(0, -k), ls: -.9 * s, rs: .9 * s, le: 1.5, re: 1.5, lean: .22, up: -.03 + .05 * Math.abs(k) }; };
+  g.run = c => g.pose(g.running(c)); g.hand = re.children.at(-1);
   g.pose(); g.scale.setScalar(height / 1.75); return g;
 }
