@@ -8,6 +8,7 @@
 // `npm run recon -- <slug> <key>` times it to that beat's narration (timings.json) and renders
 // video/recon-<key>-<format>.mp4 for each format. A wide clip can be a 3D scene instead: recon/<key>/scene.js, built on
 // scripts/recon3d/stage.js and rendered by the Lemo-Opuscar library; it wins over scene.py.
+// A journey needs only recon/<key>/route.json (tools/route-map).
 // On screen it carries config reconTag ("RECONSTRUCTION").
 import fs from 'node:fs';
 import os from 'node:os';
@@ -58,7 +59,17 @@ const render3d = (dir: string, key: string, labels: string[], timings: Timings, 
   if (!fs.existsSync(path.join(lib, 'node_modules/three'))) throw new Error(`3D scenes need the Lemo-Opuscar library in ${lib} (github.com/lemomo-ai/lemo-opuscar)`);
   const film = path.join(ROOT, '.cache/recon3d', path.basename(dir), key), win = beatWindows(timings)[beat];
   fs.rmSync(film, {recursive: true, force: true});
-  fs.cpSync(path.join(ROOT, 'scripts/recon3d'), film, {recursive: true});
+  // a route.json instead of a scene.js is a journey on the globe: the same filming, with the page from tools/route-map
+  const route = path.join(dir, 'recon', key, 'route.json'), isRoute = fs.existsSync(route);
+  fs.cpSync(path.join(ROOT, isRoute ? 'tools/route-map' : 'scripts/recon3d'), film, {recursive: true});
+  if (isRoute) {
+    const lib = path.join(ROOT, '.cache/maplibre/node_modules/maplibre-gl/dist');
+    if (!fs.existsSync(lib)) throw new Error('route maps need MapLibre: npm i --prefix .cache/maplibre maplibre-gl@6.23.1');
+    fs.cpSync(lib, path.join(film, 'maplibre'), {recursive: true});
+    fs.copyFileSync(route, path.join(film, 'route.json'));
+    const land = spawnSync('node', ['tools/route-map/land.mjs', path.join(film, 'land.json'), readJson<any>(route).land ?? '50m', ...(readJson<any>(route).box ? [readJson<any>(route).box.join(',')] : [])], {cwd: ROOT, stdio: 'inherit'});
+    if (land.status !== 0) throw new Error('could not build the coastline');
+  }
   fs.copyFileSync(path.join(ROOT, 'public/brand/fonts/Archivo.ttf'), path.join(film, 'Archivo.ttf'));
   for (const f of fs.readdirSync(path.join(dir, 'recon'))) if (f.endsWith('.js')) fs.copyFileSync(path.join(dir, 'recon', f), path.join(film, f));
   for (const f of fs.readdirSync(path.join(dir, 'recon', key))) if (/\.(js|jpg|png)$|^data\.json$/.test(f)) fs.copyFileSync(path.join(dir, 'recon', key, f), path.join(film, f));
@@ -85,7 +96,7 @@ export const cmdRecon = (slug: string, key: string, opts: {stills?: boolean; for
   const tFile = path.join(dir, 'timings.json');
   if (!fs.existsSync(tFile)) throw new Error('no timings.json: run npm run align first (--estimate before voicing)');
   const timings = readJson<Timings>(tFile);
-  if (formats.includes('wide') && fs.existsSync(path.join(proj, 'scene.js'))) {
+  if (formats.includes('wide') && (fs.existsSync(path.join(proj, 'scene.js')) || fs.existsSync(path.join(proj, 'route.json')))) {
     render3d(dir, key, asset.recon.labels ?? [], timings, beats[0], !!opts.stills);
     // shortcut: 3D scenes are framed for the wide video; a Short still needs scene.py, until stage.js gets a 9:16 layout
     formats = formats.filter((f) => f !== 'wide');

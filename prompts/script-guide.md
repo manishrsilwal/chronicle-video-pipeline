@@ -101,7 +101,7 @@ Add voice tags so the read sounds like a person telling the story, not a list be
 - **2D** (map scene, `count`, `big` text or `scene.py`) when the point is a route, a date, a number, a list or a simple comparison. If a flat drawing says it as fast, don't build a model.
 - Both use the channel's one look, so the change isn't felt: dark blue night, pale lines, one amber accent, Archivo capitals, the same label sizes. 3D scenes always start from the shared kit (`scripts/recon3d/stage.js`); improve the kit rather than restyle one episode.
 
-For a strong still photo with a clear front and back, `tools/photo-depth` adds a slow move with depth (two or three per video, no large faces); for a journey, `tools/route-map` draws it on a globe.
+For a strong still photo with a clear front and back, `tools/photo-depth` adds a slow move with depth (two or three per video, no large faces); for a journey, `tools/route-map` draws it on a globe or a close-up map, timed to the words (prefer it to the flat `map` scene in wide videos).
 
 What makes a 3D scene work:
 - Build the real thing to its sourced size (a ship, a room, a street) once, in a shared `recon/*.js`, and reuse it in every scene.

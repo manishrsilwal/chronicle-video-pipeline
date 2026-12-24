@@ -1,44 +1,57 @@
 <!doctype html><meta charset=utf-8><link rel=stylesheet href=maplibre/maplibre-gl.css>
-<style>@font-face{font-family:A;src:url(Archivo.ttf);font-weight:100 900}body{margin:0;background:radial-gradient(circle at 50% 55%,#13233a,#0b0e14 75%);overflow:hidden}#m{width:1920px;height:1080px}
+<style>@font-face{font-family:A;src:url(Archivo.ttf);font-weight:100 900;font-stretch:62% 125%}body{margin:0;background:radial-gradient(circle at 50% 55%,#13233a,#0b0e14 75%);overflow:hidden}#m{width:1920px;height:1080px}
 #v{position:absolute;inset:0;width:1920px;height:1080px;background:radial-gradient(ellipse at center,#0000 55%,#0b0e14b0)}
-.l{position:absolute;font:750 44px/1.1 A;color:#ece6d8;white-space:nowrap;opacity:0;text-shadow:0 0 14px #0b0e14,0 0 6px #0b0e14}.l small{display:block;font-size:30px;font-weight:650;color:#ffa257;margin-top:4px}</style>
+.l{position:absolute;font:750 44px/1.1 A;color:#ece6d8;white-space:nowrap;opacity:0;text-shadow:0 0 14px #0b0e14,0 0 6px #0b0e14}.l small{display:block;font-size:30px;font-weight:650;color:#ffa257;margin-top:4px}
+.t{font-size:92px;font-weight:850;font-stretch:112%;color:#ffa257;left:110px;top:96px}.n{font-size:22px;font-weight:600;color:#a9adb2;left:110px;top:1010px;letter-spacing:.02em}#storm{position:absolute;opacity:0;width:0;height:0}#storm i{position:absolute;border-radius:50%;filter:blur(26px)}.a{font-size:32px;font-weight:600;letter-spacing:.28em;color:#7f9cbd}
+#ship{position:absolute;left:0;top:0;opacity:0;overflow:visible;filter:drop-shadow(0 0 12px #ffa257aa)}</style>
 <div id=m></div><div id=v></div>
+<div id=storm></div><svg id=ship width=1 height=1><path d="M34 0C26 -10 -10 -11 -30 -3L-40 -11L-38 0L-40 11L-30 3C-10 11 26 10 34 0Z" fill="#ffd9b0" stroke="#0b0e14" stroke-width="2"/></svg>
 <script type=module>
+// route.json, every time a number of seconds or a spoken word ("flew", "flew+0.4"):
+// {title:{text,at}, note, points:[{name,sub,at:[lon,lat],in,side:"right|left|below"}], areas:[{name,at,in}],
+//  storm:{name,at:[lon,lat],in}, land:"50m"|"10m", box:[west,south,east,north] (needed with 10m),
+//  legs:[{path:[[lon,lat],…],start,end}] (two points = the shortest way over the globe, more = a smooth curve), camera:[[time,lon,lat,zoom,pitch,bearing],…]}
 import * as M from './maplibre/maplibre-gl.mjs';
 M.setWorkerUrl(new URL('maplibre/maplibre-gl-worker.mjs',location.href).href);
-// route.json: {from:{name,sub,at:[lon,lat]}, to:{…}, sea:{name,at}, note, look:{from:[lon,lat,zoom], to:[lon,lat,zoom]}}
-const Rt=await fetch('route.json').then(x=>x.json()), DUR=window.DUR=8, A=Rt.from.at, B=Rt.to.at, clamp=x=>Math.max(0,Math.min(1,x)), ease=(t,a,d)=>{const x=clamp((t-a)/d);return x*x*(3-2*x)}, mix=(a,b,k)=>a+(b-a)*k;
-// great circle from A to B
-const r=Math.PI/180, xyz=([x,y])=>[Math.cos(y*r)*Math.cos(x*r),Math.cos(y*r)*Math.sin(x*r),Math.sin(y*r)], a=xyz(A), b=xyz(B), w=Math.acos(a.reduce((s,v,i)=>s+v*b[i],0));
-const at=k=>{const p=a.map((v,i)=>(Math.sin((1-k)*w)*v+Math.sin(k*w)*b[i])/Math.sin(w));return [Math.atan2(p[1],p[0])/r,Math.asin(p[2])/r]};
-const line=k=>({type:'Feature',properties:{},geometry:{type:'LineString',coordinates:Array.from({length:121},(_,i)=>at(Math.max(k,.0005)*i/120))}});
-const pt=c=>({type:'Feature',properties:{},geometry:{type:'Point',coordinates:c}});
-const grid={type:'MultiLineString',coordinates:[...Array.from({length:36},(_,i)=>Array.from({length:81},(_,j)=>[i*10-180,j*2-80])),...Array.from({length:17},(_,i)=>Array.from({length:181},(_,j)=>[j*2-180,i*10-80]))]};
-const src=d=>({type:'geojson',data:d,tolerance:.1}), W=['interpolate',['linear'],['zoom'],2,3.5,5,5];
-const map=new M.Map({container:'m',interactive:false,attributionControl:false,fadeDuration:0,pixelRatio:1,canvasContextAttributes:{antialias:true,preserveDrawingBuffer:true},center:A,zoom:3.6,
- style:{version:8,projection:{type:'globe'},sources:{land:src('land.json'),grid:src(grid),route:src(line(0)),head:src(pt(A)),ends:src(pt(A)),end2:src(pt(B))},layers:[
+const [Rt,words,allowed]=await Promise.all(['route.json','words.json','labels.json'].map(f=>fetch(f).then(x=>x.json()))); window.DUR=words.dur;
+const plain=s=>s.toLowerCase().replace(/[^a-z0-9-]/g,'');
+const T=x=>{if(typeof x==='number')return x;const [w,o]=x.split('+'),h=words.words.find(q=>plain(q.w)===plain(w));if(!h)throw new Error(`"${w}" is not spoken in this beat`);return h.a+(+o||0)};
+const text=(s,cls='')=>{if(!allowed.includes(s))throw new Error(`"${s}" is not in this asset's labels`);const e=document.createElement('div');e.className='l '+cls;e.textContent=s;document.body.append(e);return e};
+const clamp=x=>Math.max(0,Math.min(1,x)), ease=(t,a,d)=>{const x=clamp((t-a)/d);return x*x*(3-2*x)}, mix=(a,b,k)=>a+(b-a)*k, r=Math.PI/180;
+const great=(A,B)=>{const xyz=([x,y])=>[Math.cos(y*r)*Math.cos(x*r),Math.cos(y*r)*Math.sin(x*r),Math.sin(y*r)],a=xyz(A),b=xyz(B),w=Math.acos(a.reduce((s,v,i)=>s+v*b[i],0));
+  return k=>{const p=a.map((v,i)=>(Math.sin((1-k)*w)*v+Math.sin(k*w)*b[i])/Math.sin(w));return [Math.atan2(p[1],p[0])/r,Math.asin(p[2])/r]}};
+const curve=P=>k=>{const n=P.length-1,i=Math.min(n-1,Math.floor(k*n)),u=k*n-i,q=j=>P[Math.max(0,Math.min(n,j))];return [0,1].map(d=>{const [a,b,c,e]=[q(i-1)[d],q(i)[d],q(i+1)[d],q(i+2)[d]];return .5*(2*b+(c-a)*u+(2*a-5*b+4*c-e)*u*u+(3*b-a-3*c+e)*u*u*u)})};
+const legs=Rt.legs.map(l=>({f:l.path.length===2?great(...l.path):curve(l.path),a:T(l.start),b:T(l.end)})); legs.forEach((l,i)=>{if(l.b<=l.a||(i&&l.a<legs[i-1].b-.001))throw new Error('legs must follow each other in time')});
+const pts=Rt.points.map(p=>({...p,t:T(p.in??.2),e:text(p.name)})); for(const p of pts)if(p.sub){const s=document.createElement('small');s.append(text(p.sub).textContent);document.body.lastChild.remove();p.e.append(s)}
+const areas=(Rt.areas??[]).map(a=>({...a,t:T(a.in??.3),e:text(a.name,'a')})), title=Rt.title&&{t:T(Rt.title.at),e:text(Rt.title.text,'t')}, note=text(Rt.note??'ROUTE SIMPLIFIED','n'), cam=Rt.camera.map(k=>[T(k[0]),...k.slice(1)]);
+// the storm gathers where it was reported; its direction isn't claimed
+const storm=Rt.storm&&{...Rt.storm,t:T(Rt.storm.in),e:text(Rt.storm.name)}, S=document.getElementById('storm'), puffs=storm?Array.from({length:16},(_,i)=>{const e=document.createElement('i'),a=i*2.4,d=26*Math.sqrt(i)*1.9,w=150+(i*37%90);Object.assign(e.style,{width:w+'px',height:w*.66+'px',background:i%3?'#8493a8':'#4a586d',opacity:.42});S.append(e);return [e,Math.cos(a)*d*1.7-w/2,Math.sin(a)*d*.8-w*.33,i]}):[];
+const F=g=>({type:'Feature',properties:{},geometry:g}), line=c=>F({type:'LineString',coordinates:c}), pt=c=>F({type:'Point',coordinates:c});
+const grid=F({type:'MultiLineString',coordinates:[...Array.from({length:36},(_,i)=>Array.from({length:81},(_,j)=>[i*10-180,j*2-80])),...Array.from({length:17},(_,i)=>Array.from({length:181},(_,j)=>[j*2-180,i*10-80]))]});
+const src=d=>({type:'geojson',data:d,tolerance:.1}), start=legs[0].f(0);
+const map=new M.Map({container:'m',interactive:false,attributionControl:false,fadeDuration:0,pixelRatio:1,canvasContextAttributes:{antialias:true,preserveDrawingBuffer:true},center:start,zoom:3,
+ style:{version:8,projection:{type:'globe'},sources:{land:{...src('land.json'),tolerance:.05,maxzoom:12},grid:src(grid),route:src(line([start,start])),ends:src({type:'FeatureCollection',features:[]})},layers:[
   {id:'sea',type:'background',paint:{'background-color':'#0d1826'}},
   {id:'grid',type:'line',source:'grid',paint:{'line-color':'#96b0d4','line-opacity':.17,'line-width':1}},
+  {id:'shelf',type:'line',source:'land',paint:{'line-color':'#3f6d96','line-opacity':['interpolate',['linear'],['zoom'],3,.18,8,.4],'line-width':['interpolate',['linear'],['zoom'],3,7,8,34],'line-blur':['interpolate',['linear'],['zoom'],3,6,8,30]}},
   {id:'land',type:'fill',source:'land',paint:{'fill-color':'#22314a'}},
   {id:'coast',type:'line',source:'land',paint:{'line-color':'#a9cbe6','line-opacity':.6,'line-width':1.4}},
   {id:'glow',type:'line',source:'route',layout:{'line-cap':'round','line-join':'round'},paint:{'line-color':'#ffa257','line-opacity':.3,'line-width':16,'line-blur':14}},
-  {id:'route',type:'line',source:'route',layout:{'line-cap':'round','line-join':'round'},paint:{'line-color':'#ffa257','line-width':W}},
-  {id:'ends',type:'circle',source:'ends',paint:{'circle-radius':8,'circle-color':'#0b0e14','circle-stroke-color':'#ece6d8','circle-stroke-width':3.5}},
-  {id:'end2',type:'circle',source:'end2',paint:{'circle-radius':8,'circle-color':'#0b0e14','circle-stroke-color':'#ece6d8','circle-stroke-width':3.5}},
-  {id:'head',type:'circle',source:'head',paint:{'circle-radius':8,'circle-color':'#ffa257','circle-stroke-color':'#ffd9b0','circle-stroke-width':2}}]}});
-const label=(q,c,dx,dy,right)=>{const e=document.createElement('div'),s=document.createElement('small');e.className='l';e.textContent=q.name;s.textContent=q.sub??'';e.append(s);document.body.append(e);return (o)=>{const p=map.project(c);e.style.left=p.x+dx+'px';e.style.top=p.y+dy+'px';e.style.transform=right?'translateX(-100%)':'';e.style.opacity=o}};
-const L1=label(Rt.from,A,26,-20), L2=label(Rt.to,B,20,26);
-const N=document.createElement('div');N.className='l';N.textContent=Rt.note??'ROUTE SIMPLIFIED';Object.assign(N.style,{left:'110px',top:'950px',fontSize:'28px',fontWeight:600,color:'#a9adb2'});document.body.append(N);
-const O=document.createElement('div');O.className='l';O.textContent=Rt.sea?.name??'';Object.assign(O.style,{fontSize:'34px',fontWeight:600,letterSpacing:'.3em',color:'#7f9cbd'});document.body.append(O);
-await document.fonts.load('750 44px A'); await new Promise(f=>map.once('load',f));
+  {id:'route',type:'line',source:'route',layout:{'line-cap':'round','line-join':'round'},paint:{'line-color':'#ffa257','line-width':5}},
+  {id:'ends',type:'circle',source:'ends',paint:{'circle-radius':8,'circle-color':'#0b0e14','circle-stroke-color':'#ece6d8','circle-stroke-width':3.5}}]}});
+await Promise.all([document.fonts.load('750 44px A'),document.fonts.load('850 92px A')]); await new Promise(f=>map.once('load',f));
+const ship=document.getElementById('ship'), put=(e,c,dx,dy,tr,o)=>{const p=map.project(c);e.style.left=p.x+dx+'px';e.style.top=p.y+dy+'px';e.style.transform=tr;e.style.opacity=o};
 window.render=async t=>{
-  const c=ease(t,.6,6), k=ease(t,1,5.6), idle=new Promise(f=>map.once('idle',f));
-  map.jumpTo({center:[mix(Rt.look.from[0],Rt.look.to[0],c),mix(Rt.look.from[1],Rt.look.to[1],c)],zoom:mix(Rt.look.from[2],Rt.look.to[2],ease(t,.2,5.5))});
-  await Promise.all([map.getSource('route').setData(line(k)),map.getSource('head').setData(pt(at(k)))]);
-  map.setPaintProperty('end2','circle-opacity',ease(t,5.6,.5)); map.setPaintProperty('end2','circle-stroke-opacity',ease(t,5.6,.5));
+  let i=0;while(i<cam.length-2&&t>cam[i+1][0])i++;const a=cam[i],b=cam[i+1]??a,k=ease(t,a[0],Math.max(.001,b[0]-a[0])),q=(j,d=0)=>mix(a[j]??d,b[j]??d,k),idle=new Promise(f=>map.once('idle',f));
+  map.jumpTo({center:[q(1),q(2)],zoom:q(3),pitch:q(4),bearing:q(5)});
+  const path=[];let head=start,next=legs[0].f(.01); for(const l of legs){const u=ease(t,l.a,l.b-l.a);if(t<l.a)break;for(let j=0;j<=120;j++)path.push(l.f(u*j/120));head=l.f(u);next=u<.99?l.f(u+.01):[2*head[0]-l.f(u-.01)[0],2*head[1]-l.f(u-.01)[1]]}
+  await Promise.all([map.getSource('route').setData(line(path.length>1?path:[start,start])),map.getSource('ends').setData({type:'FeatureCollection',features:pts.filter(p=>t>=p.t).map(p=>pt(p.at))})]);
   map.triggerRepaint(); await idle;
-  L1(ease(t,.3,.5)); L2(ease(t,6,.5)); N.style.opacity=ease(t,1,.5);
-  const p=map.project(Rt.sea?.at??[0,0]);O.style.left=p.x+'px';O.style.top=p.y+'px';O.style.transform='translateX(-50%)';O.style.opacity=.9*ease(t,3.4,.7);
+  for(const p of pts)put(p.e,p.at,...{right:[26,-22,''],left:[-26,-22,'translateX(-100%)'],below:[0,24,'translateX(-50%)']}[p.side??'right'],ease(t,p.t,.4)), p.e.style.textAlign={right:'left',left:'right',below:'center'}[p.side??'right'];
+  for(const p of areas)put(p.e,p.at,0,0,'translate(-50%,-50%)',.85*ease(t,p.t,.6));
+  if(storm){const o=ease(t,storm.t,1);put(S,storm.at,0,0,`scale(${.7+.3*o})`,o);puffs.forEach(([e,x,y,i])=>{e.style.left=x+14*Math.sin(t*.8+i)+'px';e.style.top=y+6*Math.cos(t*.7+i*2)+'px'});put(storm.e,storm.at,0,-24,'translateX(-50%)',ease(t,storm.t+.3,.4))}
+  const s=map.project(head),n=map.project(next); ship.style.transform=`translate(${s.x}px,${s.y}px) rotate(${Math.atan2(n.y-s.y,n.x-s.x)/r}deg)`; ship.style.opacity=ease(t,legs[0].a-.3,.3);
+  if(title){const o=ease(t,title.t,.4);title.e.style.opacity=o;title.e.style.transform=`translateY(${14*(1-o)}px)`} note.style.opacity=ease(t,.2,.4);
 };
 window.READY=true;
 </script>
