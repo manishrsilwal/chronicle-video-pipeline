@@ -1,0 +1,23 @@
+<!doctype html><meta charset=utf-8><style>@font-face{font-family:A;src:url(Archivo.ttf);font-weight:100 900}body{margin:0;background:#0b0e14;overflow:hidden}canvas{display:block;width:1920px;height:1080px}</style><canvas id=c></canvas>
+<script type=importmap>{"imports":{"three":"/node_modules/three/build/three.module.js"}}</script>
+<script type=module>
+import * as T from 'three';
+const flat=new URLSearchParams(location.search).has('flat'), DUR=window.DUR=6;
+const R=new T.WebGLRenderer({canvas:document.getElementById('c'),preserveDrawingBuffer:true}); R.setSize(1920,1080,false); R.outputColorSpace=T.LinearSRGBColorSpace;
+const L=new T.TextureLoader(), [photo,depth]=await Promise.all(['photo.jpg','depth.png'].map(u=>L.loadAsync(u)));
+photo.anisotropy=8;
+const u={photo:{value:photo},depth:{value:depth},k:{value:0},flat:{value:+flat},asp:{value:(16/9)/(photo.image.width/photo.image.height)}};
+const S=new T.Scene(), cam=new T.Camera();
+S.add(new T.Mesh(new T.PlaneGeometry(2,2),new T.ShaderMaterial({uniforms:u,vertexShader:'varying vec2 v;void main(){v=uv;gl_Position=vec4(position.xy,0.,1.);}',
+fragmentShader:`varying vec2 v; uniform sampler2D photo,depth; uniform float k,flat_,asp;
+const float CY=.40; // per photo: centre of the crop, 0 = bottom. If a straight edge bends, flip or shrink the .026 slide below
+void main(){ vec2 q=v-.5, p; float d=.45;
+  // near things grow and slide more than far ones; solved backwards, so nothing is torn, only stretched at edges
+  for(int i=0;i<14;i++){ float z=1.045+k*(.03+.05*d); p=q/z; p.x-=(d-.4)*.026*k; p=vec2(p.x+.5,CY+p.y/asp); if(flat_<.5) d=mix(d,texture2D(depth,p).r,.6); }
+  float g=dot(texture2D(photo,p).rgb,vec3(.3,.59,.11));
+  vec3 c=mix(vec3(.035,.055,.09),vec3(.93,.92,.88),smoothstep(.02,.98,g)); c*=1.-.35*dot(q,q)*2.;
+  gl_FragColor=vec4(c,1.); }`.replaceAll('flat_','flatv')})));
+u.flatv=u.flat;
+window.render=t=>{const x=t/DUR; u.k.value=x*x*(3-2*x)*.5+x*.5; R.render(S,cam)};
+render(0); window.READY=true;
+</script>

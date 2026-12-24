@@ -1,0 +1,44 @@
+<!doctype html><meta charset=utf-8><link rel=stylesheet href=maplibre/maplibre-gl.css>
+<style>@font-face{font-family:A;src:url(Archivo.ttf);font-weight:100 900}body{margin:0;background:radial-gradient(circle at 50% 55%,#13233a,#0b0e14 75%);overflow:hidden}#m{width:1920px;height:1080px}
+#v{position:absolute;inset:0;width:1920px;height:1080px;background:radial-gradient(ellipse at center,#0000 55%,#0b0e14b0)}
+.l{position:absolute;font:750 44px/1.1 A;color:#ece6d8;white-space:nowrap;opacity:0;text-shadow:0 0 14px #0b0e14,0 0 6px #0b0e14}.l small{display:block;font-size:30px;font-weight:650;color:#ffa257;margin-top:4px}</style>
+<div id=m></div><div id=v></div>
+<script type=module>
+import * as M from './maplibre/maplibre-gl.mjs';
+M.setWorkerUrl(new URL('maplibre/maplibre-gl-worker.mjs',location.href).href);
+// route.json: {from:{name,sub,at:[lon,lat]}, to:{…}, sea:{name,at}, note, look:{from:[lon,lat,zoom], to:[lon,lat,zoom]}}
+const Rt=await fetch('route.json').then(x=>x.json()), DUR=window.DUR=8, A=Rt.from.at, B=Rt.to.at, clamp=x=>Math.max(0,Math.min(1,x)), ease=(t,a,d)=>{const x=clamp((t-a)/d);return x*x*(3-2*x)}, mix=(a,b,k)=>a+(b-a)*k;
+// great circle from A to B
+const r=Math.PI/180, xyz=([x,y])=>[Math.cos(y*r)*Math.cos(x*r),Math.cos(y*r)*Math.sin(x*r),Math.sin(y*r)], a=xyz(A), b=xyz(B), w=Math.acos(a.reduce((s,v,i)=>s+v*b[i],0));
+const at=k=>{const p=a.map((v,i)=>(Math.sin((1-k)*w)*v+Math.sin(k*w)*b[i])/Math.sin(w));return [Math.atan2(p[1],p[0])/r,Math.asin(p[2])/r]};
+const line=k=>({type:'Feature',properties:{},geometry:{type:'LineString',coordinates:Array.from({length:121},(_,i)=>at(Math.max(k,.0005)*i/120))}});
+const pt=c=>({type:'Feature',properties:{},geometry:{type:'Point',coordinates:c}});
+const grid={type:'MultiLineString',coordinates:[...Array.from({length:36},(_,i)=>Array.from({length:81},(_,j)=>[i*10-180,j*2-80])),...Array.from({length:17},(_,i)=>Array.from({length:181},(_,j)=>[j*2-180,i*10-80]))]};
+const src=d=>({type:'geojson',data:d,tolerance:.1}), W=['interpolate',['linear'],['zoom'],2,3.5,5,5];
+const map=new M.Map({container:'m',interactive:false,attributionControl:false,fadeDuration:0,pixelRatio:1,canvasContextAttributes:{antialias:true,preserveDrawingBuffer:true},center:A,zoom:3.6,
+ style:{version:8,projection:{type:'globe'},sources:{land:src('land.json'),grid:src(grid),route:src(line(0)),head:src(pt(A)),ends:src(pt(A)),end2:src(pt(B))},layers:[
+  {id:'sea',type:'background',paint:{'background-color':'#0d1826'}},
+  {id:'grid',type:'line',source:'grid',paint:{'line-color':'#96b0d4','line-opacity':.17,'line-width':1}},
+  {id:'land',type:'fill',source:'land',paint:{'fill-color':'#22314a'}},
+  {id:'coast',type:'line',source:'land',paint:{'line-color':'#a9cbe6','line-opacity':.6,'line-width':1.4}},
+  {id:'glow',type:'line',source:'route',layout:{'line-cap':'round','line-join':'round'},paint:{'line-color':'#ffa257','line-opacity':.3,'line-width':16,'line-blur':14}},
+  {id:'route',type:'line',source:'route',layout:{'line-cap':'round','line-join':'round'},paint:{'line-color':'#ffa257','line-width':W}},
+  {id:'ends',type:'circle',source:'ends',paint:{'circle-radius':8,'circle-color':'#0b0e14','circle-stroke-color':'#ece6d8','circle-stroke-width':3.5}},
+  {id:'end2',type:'circle',source:'end2',paint:{'circle-radius':8,'circle-color':'#0b0e14','circle-stroke-color':'#ece6d8','circle-stroke-width':3.5}},
+  {id:'head',type:'circle',source:'head',paint:{'circle-radius':8,'circle-color':'#ffa257','circle-stroke-color':'#ffd9b0','circle-stroke-width':2}}]}});
+const label=(q,c,dx,dy,right)=>{const e=document.createElement('div'),s=document.createElement('small');e.className='l';e.textContent=q.name;s.textContent=q.sub??'';e.append(s);document.body.append(e);return (o)=>{const p=map.project(c);e.style.left=p.x+dx+'px';e.style.top=p.y+dy+'px';e.style.transform=right?'translateX(-100%)':'';e.style.opacity=o}};
+const L1=label(Rt.from,A,26,-20), L2=label(Rt.to,B,20,26);
+const N=document.createElement('div');N.className='l';N.textContent=Rt.note??'ROUTE SIMPLIFIED';Object.assign(N.style,{left:'110px',top:'950px',fontSize:'28px',fontWeight:600,color:'#a9adb2'});document.body.append(N);
+const O=document.createElement('div');O.className='l';O.textContent=Rt.sea?.name??'';Object.assign(O.style,{fontSize:'34px',fontWeight:600,letterSpacing:'.3em',color:'#7f9cbd'});document.body.append(O);
+await document.fonts.load('750 44px A'); await new Promise(f=>map.once('load',f));
+window.render=async t=>{
+  const c=ease(t,.6,6), k=ease(t,1,5.6), idle=new Promise(f=>map.once('idle',f));
+  map.jumpTo({center:[mix(Rt.look.from[0],Rt.look.to[0],c),mix(Rt.look.from[1],Rt.look.to[1],c)],zoom:mix(Rt.look.from[2],Rt.look.to[2],ease(t,.2,5.5))});
+  await Promise.all([map.getSource('route').setData(line(k)),map.getSource('head').setData(pt(at(k)))]);
+  map.setPaintProperty('end2','circle-opacity',ease(t,5.6,.5)); map.setPaintProperty('end2','circle-stroke-opacity',ease(t,5.6,.5));
+  map.triggerRepaint(); await idle;
+  L1(ease(t,.3,.5)); L2(ease(t,6,.5)); N.style.opacity=ease(t,1,.5);
+  const p=map.project(Rt.sea?.at??[0,0]);O.style.left=p.x+'px';O.style.top=p.y+'px';O.style.transform='translateX(-50%)';O.style.opacity=.9*ease(t,3.4,.7);
+};
+window.READY=true;
+</script>

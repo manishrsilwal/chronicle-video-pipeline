@@ -13,12 +13,19 @@ export const NOISE = `float h1(vec2 p){p=fract(p*vec2(123.34,456.21));p+=dot(p,p
 export const mat = (color, roughness = .6, metalness = 0, o = {}) => new THREE.MeshStandardMaterial({ color, roughness, metalness, ...o });
 export const glow = (color, k = 1, o = {}) => new THREE.MeshBasicMaterial({ color: new THREE.Color(color).multiplyScalar(k), ...o });
 
+// one broken pixel (NaN or infinity) on a thin shiny edge becomes a black square once the glow spreads it: take a neighbour's colour instead.
+// Checked by its bits, because graphics drivers may optimise isnan() away.
+const noBadPixels = post => { const m = post.dof.coc.material, a = 'vec3 col = texture2D(tColor, vUv).rgb;'; if (!m.fragmentShader.includes(a)) throw new Error('post.js changed: the bad-pixel guard no longer fits');
+  m.fragmentShader = m.fragmentShader.replace('void main(){', `bool bad(vec3 c){ return any(equal(floatBitsToUint(c) & uvec3(0x7f800000u), uvec3(0x7f800000u))); }
+    void main(){`).replace(a, `${a} if (bad(col)) { vec2 px = 1. / vec2(textureSize(tColor, 0)); vec3 s = vec3(0.); float n = 0.;
+      for (int y = -2; y <= 2; y++) for (int x = -2; x <= 2; x++) { vec3 q = texture2D(tColor, vUv + vec2(x, y) * px).rgb; if (!bad(q)) { s += q; n += 1.; } } col = s / max(n, 1.); }`); m.needsUpdate = true; };
+
 export function makeStage(words, allowed) {
   const R = new THREE.WebGLRenderer({ canvas: document.getElementById('c') }); R.setSize(1920, 1080, false); R.toneMapping = THREE.ACESFilmicToneMapping;
   R.shadowMap.enabled = true; R.shadowMap.type = THREE.PCFSoftShadowMap;
   const S = new THREE.Scene(), cam = new THREE.PerspectiveCamera(30, 16 / 9, .5, 3000), time = { value: 0 }, st = { S, cam, R, time, dur: words.dur, exposure: 1.05 };
   S.environment = new THREE.PMREMGenerator(R).fromScene(new RoomEnvironment(), .04).texture; S.environmentIntensity = .25;
-  let post; st.post = (o = {}) => { post = makePost(R, S, cam, 1920, 1080, { ssaa: 2, ao: false, ...o }); post.bloom.strength = .32; post.bloom.radius = .65; post.bloom.threshold = .95; post.vig.uniforms.amt.value = .5; return post; };
+  let post; st.post = (o = {}) => { post = makePost(R, S, cam, 1920, 1080, { ssaa: 2, ao: false, ...o }); noBadPixels(post); post.bloom.strength = .32; post.bloom.radius = .65; post.bloom.threshold = .95; post.vig.uniforms.amt.value = .5; return post; };
 
   // when a word is spoken, in seconds of this beat; n = which time it is said
   st.W = (word, n = 1) => { const c = s => s.toLowerCase().replace(/[^a-z0-9-]/g, ''), hit = words.words.filter(w => c(w.w) === c(word))[n - 1]; if (!hit) throw new Error(`"${word}" is not spoken in this beat`); return hit.a; };

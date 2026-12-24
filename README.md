@@ -201,6 +201,8 @@ export default st => {                            // build once
 - Next to `scene.js`, a `data.json`, `.jpg` or `.png` is copied along; scripts directly in `recon/` are shared by all scenes.
 - 9:16 has no 3D layout yet: a Short still needs `scene.py`.
 
+Two smaller tools film with the same library: `tools/photo-depth` (a camera move through a still photo) and `tools/route-map` (a journey on a globe). Their READMEs say when to use them.
+
 Rules:
 - Every word on screen goes through `T()`. `T()` accepts only the asset's `labels`, and the fact-check reads those labels.
 - Draw only what the sources say. Mark anything schematic (positions, counts) in a comment at the top of the scene file.
