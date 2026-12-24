@@ -58,7 +58,7 @@ Write as an experienced documentary writer who also knows how people choose, wat
 - Cut every line the story still works without. Context comes only when the viewer needs it.
 - Don't finish the story before the last question: an epilogue ("he died at 92") tells people it is time to leave.
 
-**Title and thumbnail** (long video): the title says what happened and what is strange about it, in words people would search for, with the main ones first. The thumbnail adds to the title and doesn't repeat it. The first 30 seconds must deliver what both promised.
+**Title and thumbnail** (long video): the title says what happened and what is strange about it, in words people would search for, with the main ones first. The thumbnail adds to the title and doesn't repeat it. Its picture shows the subject and its words point at what is hidden ("WHO'S HIDING BEHIND IT?"); neither the words nor the title gives the answer. The first 30 seconds must deliver what both promised.
 
 **The end asks for one thing.** Say the exact title of the long video, tied to the question just raised. Never "like, share and subscribe", never two requests.
 
