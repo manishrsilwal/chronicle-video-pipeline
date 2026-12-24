@@ -28,6 +28,7 @@ This folder turns a researched topic into a finished history video, rendered as 
 - **One narration, one audio file, for long videos too.** Write the whole narration as one script with its voice tags (`tts` on the beats), then voice it yourself: `npm run voice -- <slug>` writes it to `NARRATION.md` as a single block and reads it in one Gemini TTS request into one `narration.wav`. Never split it into parts, and don't ask the user to record it. If the voice stops early, run it again.
 - If narration text changes after voicing, the voice must be regenerated and re-aligned; visual-only edits just need a re-render.
 - Keep text inside the safe zone: header lines ≤ 24 chars, stamp ≤ 20 chars, dossier facts short.
+- Infographics: choose 3D or 2D per idea (rules in `prompts/script-guide.md`). 3D scenes are `episodes/<slug>/recon/<asset>/scene.js` on the shared kit `scripts/recon3d/stage.js` (README → 3D scenes), which keeps the channel's look the same in every episode. Look at `--stills` of every scene before rendering.
 - New scene types go in `src/scenes`, get a case in `src/Episode.tsx` `SceneSwitch`, a type in `src/types.ts`, a schema entry in `scripts/lib/schema.ts` and a row in the script guide.
 
 ## Automatic mode

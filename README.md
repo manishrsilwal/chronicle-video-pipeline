@@ -179,6 +179,28 @@ When there is no footage or photo of a moment, a beat can show a drawn reconstru
 4. Run `npm run align` (an estimate is fine for drafts), then `npm run recon -- <slug> <asset> --stills`. Look at `recon/<asset>/out/probe-short` and `probe-wide`.
 5. Run `npm run recon -- <slug> <asset>` to render `video/recon-<asset>-short.mp4` and `-wide.mp4`.
 
+### 3D scenes (long videos)
+
+A wide clip can be a 3D scene instead. If `recon/<asset>/scene.js` exists, `npm run recon -- <slug> <asset> --wide` films it and ignores `scene.py`. It needs the [Lemo-Opuscar library](https://github.com/lemomo-ai/lemo-opuscar) in `~/lemo-opuscar` (or `LEMO_OPUSCAR_HOME`) with its core tools installed, and a GPU.
+
+```js
+import { V, ease, AMBER } from './stage.js';      // the shared stage: scripts/recon3d/stage.js
+import { ship } from './ship.js';                 // this episode's own model: recon/ship.js
+export default st => {                            // build once
+  const t0 = st.W('hydrogen');                    // second the word is spoken in this beat
+  st.sky(); st.field(); st.sun(-150, 190, 130); const s = ship(st);
+  st.label('GAS CELL', { at: V(0, 20, 0), dx: 120, dy: -60, line: true, color: AMBER, in: t0 });
+  return t => { st.look(V(0, 30, 400 - 60 * ease(t, t0, 2)), V()); };   // move everything to second t
+};
+```
+
+- The stage has: `sky`, `field`, `sea`, `sun`, `fill`, `lamp`, `flames` (fire, or smoke and spray with `smoke: true`), `spark`, `rope`, `label`, `measure`, `note`, `path` (camera keys), `focus`, and `person()` with `pose` and `run`.
+- `label()` stops on any text missing from the asset's `labels`, as `T()` does.
+- Everything must be a function of `t`: frames are drawn out of order.
+- `--stills` saves eight frames in `recon/<asset>/out/probe-wide`; `PROBE=2.4,6 npm run recon -- … --stills` picks the seconds.
+- Next to `scene.js`, a `data.json`, `.jpg` or `.png` is copied along; scripts directly in `recon/` are shared by all scenes.
+- 9:16 has no 3D layout yet: a Short still needs `scene.py`.
+
 Rules:
 - Every word on screen goes through `T()`. `T()` accepts only the asset's `labels`, and the fact-check reads those labels.
 - Draw only what the sources say. Mark anything schematic (positions, counts) in a comment at the top of the scene file.

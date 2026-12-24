@@ -1,0 +1,21 @@
+<!doctype html><meta charset="utf-8">
+<style>
+@font-face{font-family:Archivo;src:url(Archivo.ttf);font-weight:100 900;font-stretch:62% 125%}
+body{margin:0;background:#070a0f;overflow:hidden;width:1920px;height:1080px;font-family:Archivo;color:#ece6d8}
+canvas,svg{position:absolute;inset:0;width:1920px;height:1080px}
+.l{position:absolute;opacity:0;white-space:nowrap;font-weight:750;font-stretch:112%;letter-spacing:.02em;line-height:1;text-shadow:0 2px 22px rgba(0,0,0,.8),0 0 4px rgba(0,0,0,.5)}
+</style>
+<canvas id="c"></canvas><svg id="s" width="1920" height="1080"></svg><div id="t"></div>
+<script type="importmap">{"imports":{"three":"/node_modules/three/build/three.module.js","three/addons/":"/node_modules/three/examples/jsm/"}}</script>
+<script type="module">
+import { makeStage } from './stage.js';
+import build from './scene.js';
+const get = f => fetch(f).then(r => r.json());
+const [words, labels] = await Promise.all([get('words.json'), get('labels.json')]);
+await Promise.all([document.fonts.load('750 44px Archivo'), document.fonts.load('850 92px Archivo')]);
+const st = makeStage(words, labels);
+const draw = await build(st);
+window.DUR = words.dur;
+window.render = t => st.render(t, draw);
+window.render(0); window.READY = true;
+</script>

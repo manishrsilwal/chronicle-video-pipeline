@@ -85,7 +85,7 @@ Add voice tags so the read sounds like a person telling the story, not a list be
 | `versus` | either/or, claim vs fact, two people | `title?, left{lines[], foot?}, right{lines[], foot?}, at?` |
 | `quote` | a real, sourced quotation (≤ 25 words) | `text, who, when?, at?` — the narrator reads the quote aloud, word for word, inside `say`; put `at` on the quote's first word, so it appears as it is spoken |
 | `broll` | video clips (archive film, Veo) | `src, ai?: true for AI footage, start?, label?` |
-| `broll` (reconstruction) | a moment with no footage or photo: a drawn map or diagram, labelled RECONSTRUCTION | `src` = an asset with `recon: {labels: [...]}`, one beat per asset; every on-screen word must be one of its labels |
+| `broll` (reconstruction) | a moment with no footage or photo: a 3D scene (long video) or drawn map or diagram, labelled RECONSTRUCTION | `src` = an asset with `recon: {labels: [...]}`, one beat per asset; every on-screen word must be one of its labels |
 | `broll` with `hold` | real footage heard with **its own sound** (a radio call, guns, engines): narrator and music stop for `hold` seconds (2–20, best 6–12) | `"say": ""`, `src`, `hold`, `label` (what it is, when), `heard: [{"from": 0.1, "to": 2.9, "text": "…"}]` (every word spoken in the clip, in seconds; shown on screen and added to the YouTube captions). Two or three per long video at most. Listen to the clip first: no music, no other narrator over it, sound at normal speed and kept in the file. Name the speaker only if a source does; the words heard get a FACTS row |
 | `title` | silent chapter card (`"say": ""`) / final line | `kicker?, title` |
 | `doc` | a real page as evidence: the camera sits on the line, a highlighter follows the voice | `src` = an asset with `page: {url, quote}`, `label?` (whose page it is). `say` in that beat reads `quote` word for word, starting within about 2 seconds, so keep the words before it short |
@@ -95,6 +95,20 @@ Add voice tags so the read sounds like a person telling the story, not a list be
 **Opening title.** After the hook and before the chapter 1 card, a long video shows its title for 6 to 9 seconds: a silent `broll` beat with `hold`, real sound from the period (a newsreel's own opening line, crowd, engines, radio) with `heard` captions, and `"big": {"over": "Episode 3", "text": "HINDENBURG", "small": "The moment no camera saw", "at": 2.6, "title": true}` landing on a word or a beat of that sound. `over` is the episode number: count the long videos already on the channel, plus one. No narration, no whoosh. Only a chapter card may follow it directly. If there is no real sound we may use, leave the title out rather than fake one.
 
 **Name tags.** `photo` and `broll` take `"tag": {"name": "Werner Franz", "role": "Cabin boy, 14", "at?": "Werner"}`: the person's name, lower left (wide video only). Tag every person the narrator names the first time they are on screen, and the person the story follows each time they come back after a gap. Never tag a face the source doesn't name.
+
+**Infographics: 3D or 2D, whichever explains it better.** Decide for each idea before drawing.
+- **3D** (`recon/<asset>/scene.js`, see README → 3D scenes) when shape, size, inside, position or movement in space is the point: how big it was, what was inside, how it failed, how someone got out.
+- **2D** (map scene, `count`, `big` text or `scene.py`) when the point is a route, a date, a number, a list or a simple comparison. If a flat drawing says it as fast, don't build a model.
+- Both use the channel's one look, so the change isn't felt: dark blue night, pale lines, one amber accent, Archivo capitals, the same label sizes. 3D scenes always start from the shared kit (`scripts/recon3d/stage.js`); improve the kit rather than restyle one episode.
+
+What makes a 3D scene work:
+- Build the real thing to its sourced size (a ship, a room, a street) once, in a shared `recon/*.js`, and reuse it in every scene.
+- One camera move per scene: begin close on a detail that matters, end where the whole idea is visible when its word is spoken.
+- Show size with people beside the thing. Figures are simple and faceless; never a portrait of a real person.
+- One amber thing to look at; the rest is pale or blue. Few labels, away from the subject, the top right corner and the edges.
+- Fire, smoke and water may be shown faster or simpler than they were; the scene's opening comment says what is sourced and what is schematic, and the screen says `DIAGRAM: DETAILS SIMPLIFIED`.
+- Nothing may look like fire, blood or damage before the story gets there.
+- Look at stills from every scene (`--stills`) before rendering: labels cropped, overlapping or on top of the subject are the usual faults.
 
 **No repeats, and draw what no camera saw.** Show one photo or clip at most twice, and never the same seconds of a clip twice (`npm run check` warns); the last beat may return to the opening picture. Before reusing footage, search again (Commons, archive.org's National Archives and newsreel collections) or draw a diagram. A long video wants 8 or more drawn infographics (reconstructions, maps): size, layout, route, timing, how it failed, how someone escaped, the theories. Each one explains something the footage can't, moves with the narration, and uses only sourced facts.
 
