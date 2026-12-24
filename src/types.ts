@@ -65,6 +65,8 @@ export type Episode = {
   /** one sentence for the description's first line */
   hook?: string;
   music?: string | null;
+  /** louder (+) or quieter (-) music than the channel's level, in dB */
+  musicDb?: number;
   /** how the narrator reads: grave (deaths, disasters), neutral, brisk (odd or light stories); config gemini.tones */
   tone?: 'grave' | 'neutral' | 'brisk';
   /** mono: near-greyscale pictures with one accent colour on the thing to look at (long videos) */

@@ -71,6 +71,7 @@ Add voice tags so the read sounds like a person telling the story, not a list be
 - `header`: 1–2 UPPER-CASE lines, ≤ 24 characters each. First line usually a date + colon.
 - `stamp` (optional, at most 2 per Short): `{ "top": "RESULT:", "main": "EMPTY-HANDED", "at": "empty" }`, main ≤ 20 chars.
 - `at` fields name a **word spoken in that beat** ("tokyo", or "tokyo#2" for the second one). The visual lands on that word. A number means seconds from the beat start.
+- `musicDb` (optional): louder (+) or quieter (-) music than the channel level, in dB. Shorts with a driving track use 3.
 - `sfx` (optional): `[{ "type": "stamp|tick|paper|whoosh|glass|scratch|switch", "at": "word" }]`. Stamps, pins, routes, bars and counts already get quiet sounds. Cuts and chapter cards get none on purpose (on a chapter card the music swells instead). No whooshes: they cheapen a serious story. Add a sound only where it marks something.
 
 ## Scenes

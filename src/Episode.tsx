@@ -177,7 +177,7 @@ export const EpisodeComp: React.FC<EpisodeProps> = (props) => {
     const quiet = Math.max(0, ...alone.map((w) => seg(tt, w.start - 0.5, w.start) * (1 - seg(tt, w.end - 0.9, w.end + 0.1))));
     const swell = Math.max(0, ...chapters.map((w) => seg(tt, w.start - 0.2, w.start + 1) * (1 - seg(tt, w.end - 0.2, w.end + 0.9))));
     const low = Math.max(0, ...hush.map((w) => seg(tt, w.start - 0.3, w.start + 0.5) * (1 - seg(tt, w.end, w.end + 1))));
-    return db(channel.music.levelDb - 8 * low + channel.music.chapterLiftDb * swell + channel.music.duckDb * (speaking[f] ?? 0) + channel.music.endLiftDb * lift) * fade * fadeIn * (1 - quiet);
+    return db(channel.music.levelDb + (episode.musicDb ?? 0) - 8 * low + channel.music.chapterLiftDb * swell + channel.music.duckDb * (speaking[f] ?? 0) + channel.music.endLiftDb * lift) * fade * fadeIn * (1 - quiet);
   };
 
   return (
