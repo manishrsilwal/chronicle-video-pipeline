@@ -254,16 +254,19 @@ export const CHAPTER_PAUSE = 3.4;
 export const isSilent = (b: {say: string}) => !splitWords(b.say).length;
 /** how long a silent beat lasts: a clip heard with its own sound (`hold`) sets its own length */
 export const pauseOf = (b: Beat) => (b.scene.type === 'broll' && b.scene.hold ? b.scene.hold + 0.5 : CHAPTER_PAUSE);
+/** silent beats in a row (the opening title, then a chapter card) share one pause: the length of the run up to and including beat i */
+const runTo = (ep: Episode, i: number): number => (ep.beats[i] && isSilent(ep.beats[i]) ? pauseOf(ep.beats[i]) + runTo(ep, i - 1) : 0);
 /** widen the recording's own pause at every silent beat to pauseOf(beat); later words move along. A second run finds the pause there and adds nothing */
 export const openPauses = (ep: Episode, words: Word[], dur: number, sil: [number, number][] = []) => {
   const out = words.map((w) => ({...w}));
   const pauses: {at: number; add: number}[] = [];
   let shift = 0;
   ep.beats.forEach((b, i) => {
-    const j = isSilent(b) ? out.findIndex((w) => w.beat > i) : -1;
+    const last = isSilent(b) && !(ep.beats[i + 1] && isSilent(ep.beats[i + 1])), room = runTo(ep, i);
+    const j = last ? out.findIndex((w) => w.beat > i) : -1;
     // opening on a clip's own sound: the room goes in front of the first word
-    if (j === 0 && i === 0) {
-      const to = Math.max(out[0].a, sil.find(([a]) => a < 0.1)?.[1] ?? 0), add = pauseOf(b) - to;
+    if (j === 0) {
+      const to = Math.max(out[0].a, sil.find(([a]) => a < 0.1)?.[1] ?? 0), add = room - to;
       out[0].a = +to.toFixed(3), out[0].b = +Math.max(out[0].b, to + 0.05).toFixed(3);
       if (add < 0.05) return;
       pauses.push({at: 0, add});
@@ -276,14 +279,14 @@ export const openPauses = (ep: Episode, words: Word[], dur: number, sil: [number
     const len = ([a, b]: [number, number]) => b - a, gap = ([a, b]: [number, number]) => Math.min(Math.abs(a - out[j].a), Math.abs(b - out[j].a));
     const within = (n: number) => sil.map(([a, b]): [number, number] => [a + shift, b + shift]).filter(([a, b]) => a > (out[j - n]?.a ?? -1) && b < (out[j + n]?.a ?? Infinity) + 0.05);
     // a break opened by an earlier run is longer than any pause in speech, so look for it a few words either way
-    const opened = within(4).filter((x) => len(x) > pauseOf(b) - 0.4).sort((x, y) => gap(x) - gap(y))[0];
+    const opened = within(4).filter((x) => len(x) > room - 0.4).sort((x, y) => gap(x) - gap(y))[0];
     const real = opened ?? within(1).sort((x, y) => len(y) - len(x))[0];
     if (real) {
       for (let k = j - 1, end = real[0]; k >= 0 && out[k].b > end; end = out[k].a, k--) (out[k].b = +end.toFixed(3)), (out[k].a = +Math.min(out[k].a, end - 0.05).toFixed(3));
       for (let k = j, at = real[1]; k < out.length && out[k].a < at; at = out[k].a + 0.04, k++) (out[k].a = +at.toFixed(3)), (out[k].b = +Math.max(out[k].b, at + 0.05).toFixed(3));
       out[j - 1].b = +real[0].toFixed(3), out[j].a = +real[1].toFixed(3);
     }
-    const from = out[j - 1].b, to = out[j].a, add = pauseOf(b) - (to - from);
+    const from = out[j - 1].b, to = out[j].a, add = room - (to - from);
     if (add < 0.05) return;
     pauses.push({at: (from + to) / 2 - shift, add});
     shift += add;
@@ -297,7 +300,7 @@ export const buildTimings = (ep: Episode, words: Word[], dur: number, estimated:
   words,
   beats: ep.beats.map((_, i) => {
     const ws = words.filter((w) => w.beat === i);
-    if (!ws.length) return {start: +((words.filter((w) => w.beat < i).at(-1)?.b ?? 0) + 0.5).toFixed(3), end: words.find((w) => w.beat > i)?.a ?? dur};
+    if (!ws.length) return {start: +((words.filter((w) => w.beat < i).at(-1)?.b ?? 0) + 0.5 + runTo(ep, i - 1)).toFixed(3), end: words.find((w) => w.beat > i)?.a ?? dur};
     return {start: ws[0]?.a ?? 0, end: ws[ws.length - 1]?.b ?? 0};
   }),
   captions: captionGroups(words),

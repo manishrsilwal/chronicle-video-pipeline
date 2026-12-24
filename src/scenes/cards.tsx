@@ -42,6 +42,20 @@ const Big: React.FC<{big?: BigText}> = ({big}) => {
   if (!big?.text) return null;
   const short = layout.format === 'short';
   const t0 = at(big.at, 0.15), k = on(t, t0, 0.35);
+  if (big.title) {
+    const w = short ? 860 : 1500, slow = eo(seg(t, t0, t0 + 1.4));
+    return (
+      <>
+        <AbsoluteFill style={{background: 'radial-gradient(ellipse at center, rgba(6,9,14,0.55), rgba(6,9,14,0.3) 70%)', opacity: k}} />
+        <div style={{position: 'absolute', left: 0, right: 0, top: '50%', transform: `translateY(-50%) scale(${1 + Math.max(0, t - t0) * 0.005})`, textAlign: 'center', fontFamily: F.sans, color: '#fff', opacity: slow, textShadow: '0 4px 50px rgba(0,0,0,0.8)'}}>
+          {big.over && <div style={{fontWeight: 700, fontSize: short ? 30 : 36, letterSpacing: '0.3em', marginRight: '-0.3em', marginBottom: 26, color: C.amber, opacity: on(t, t0 + 0.3, 0.6)}}>{big.over.toUpperCase()}</div>}
+          <div style={{fontWeight: 850, fontSize: Math.min(short ? 120 : 190, w / (big.text.length * 0.8)), lineHeight: 1, letterSpacing: `${mix(0.02, 0.1, slow)}em`, marginRight: '-0.1em'}}>{big.text.toUpperCase()}</div>
+          <div style={{width: 420 * slow, height: 4, background: C.amber, margin: '34px auto 30px'}} />
+          {big.small && <div style={{fontWeight: 600, fontSize: short ? 34 : 44, letterSpacing: '0.18em', marginRight: '-0.18em', opacity: on(t, t0 + 0.7, 0.6)}}>{big.small.toUpperCase()}</div>}
+        </div>
+      </>
+    );
+  }
   // shrink so the longest word (short) or the whole line (wide) fits; Archivo caps ≈ 0.7 em
   const n = short ? Math.max(...big.text.split(' ').map((w) => w.length)) : big.text.length;
   const size = Math.min(short ? 150 : 170, (short ? 800 : 1640) / (n * 0.7));
@@ -383,7 +397,7 @@ export const Broll: React.FC<{scene: BrollScene; aiTag: string; reconTag: string
       )}
       {scene.label && <PrintLabel label={scene.label} k={muted ? 1 : on(t, 0.4)} floating inset={film ? {x: FILM.x + 18, y: 1080 - FILM.y - FILM.h + 18} : undefined} />}
       {(scene.heard ?? []).filter((h) => t >= h.from && t < h.to).map((h) => (
-        <div key={h.from} style={{position: 'absolute', left: '10%', right: '10%', top: film ? FILM.y + FILM.h + 26 : layout.content.y + layout.content.h, textAlign: 'center', fontFamily: F.sans, fontWeight: 800, fontSize: 56, lineHeight: 1.15, color: C.ink, textShadow: '0 2px 14px rgba(0,0,0,0.9)'}}>{`“${h.text}”`}</div>
+        <div key={h.from} style={{position: 'absolute', left: '10%', right: '10%', top: film ? FILM.y + FILM.h + 26 : layout.content.y + layout.content.h, textAlign: 'center', fontFamily: F.sans, fontWeight: 800, fontSize: scene.big?.title ? 38 : 56, lineHeight: 1.15, color: C.ink, textShadow: '0 2px 14px rgba(0,0,0,0.9)'}}>{`“${h.text}”`}</div>
       ))}
     </AbsoluteFill>
   );

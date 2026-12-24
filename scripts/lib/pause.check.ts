@@ -55,4 +55,10 @@ assert.deepEqual(click, [[1.08, 2.276]]);
 assert.equal(snapToSilences([W('flag.', 0, 0.87), W('The', 1, 1.46), W('plan', 1, 2.28)], click, 4)[1].a, 2.276);
 assert.equal(snapToSilences([W('you.', 0, 2.96), W('Joshan', 1, 3.0), W('fired', 1, 4.09)], [[1.46, 2.02], [3.03, 4.09]], 6)[1].a, 4.09);
 assert.equal(snapToSilences([W('done.', 0, 0.5), W('Then', 1, 1.5), W('Iraq', 1, 2.3)], [[0.8, 1.5], [1.8, 2.3]], 4)[1].a, 1.5); // a short first word before its own pause stays put
+// the opening title, then a chapter card: one shared pause, each at its own start; a second run adds nothing
+const two: any = {beats: [{id: 'a', say: 'One.', scene: {type: 'photo'}}, {id: 't', say: '', scene: {type: 'broll', hold: 7}}, {id: 'c', say: '', scene: {type: 'title'}}, {id: 'b', say: 'Two.', scene: {type: 'photo'}}]};
+const o2 = openPauses(two, [W('One.', 0, 0.5), W('Two.', 3, 1.2)], 2);
+assert.ok(Math.abs(o2.words[1].a - (0.7 + 7.5 + CHAPTER_PAUSE)) < 0.01 && o2.pauses.length === 1);
+assert.deepEqual(buildTimings(two, o2.words, o2.dur, false).beats.map((b) => +b.start.toFixed(2)), [0.5, 1.2, 8.7, 11.6]);
+assert.equal(openPauses(two, o2.words, o2.dur).pauses.length, 0);
 console.log('silent chapter checks pass');

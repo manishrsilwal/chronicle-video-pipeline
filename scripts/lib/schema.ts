@@ -4,7 +4,7 @@ const at = z.union([z.string(), z.number()]).optional();
 const lon = z.number().min(-180).max(180);
 const lat = z.number().min(-85).max(85);
 
-const big = z.object({text: z.string(), small: z.string().optional(), at, accent: z.boolean().optional(), up: z.boolean().optional()}).optional();
+const big = z.object({text: z.string(), small: z.string().optional(), at, accent: z.boolean().optional(), up: z.boolean().optional(), title: z.boolean().optional(), over: z.string().optional()}).optional();
 const tag = z.object({name: z.string(), role: z.string().optional(), at}).optional();
 const frac = z.number().min(0).max(1);
 const count = z.object({type: z.literal('count'), value: z.number(), from: z.number().optional(), prefix: z.string().optional(), suffix: z.string().optional(), label: z.string(), sub: z.string().optional(), decimals: z.number().optional(), plain: z.boolean().optional()});

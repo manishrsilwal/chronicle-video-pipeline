@@ -18,7 +18,7 @@ export type MapScene = {
   lines?: { path: [number, number][]; kind?: 'water' | 'front' | 'path'; at?: At }[];
 };
 /** focus text: 1–5 large words over the darkened picture (wide layout), landing on a spoken word */
-export type BigText = { text: string; small?: string; at?: At; /** in the accent colour: only for the thing to look at */ accent?: boolean; /** upper part of the frame, clear of what is below */ up?: boolean };
+export type BigText = { text: string; small?: string; at?: At; /** in the accent colour: only for the thing to look at */ accent?: boolean; /** upper part of the frame, clear of what is below */ /** the film's opening title: spaced letters over a lighter picture, `small` underneath, `over` above it ("Episode 3") */ title?: boolean; over?: string; up?: boolean };
 /** a person's name on screen (wide layout), lower left, landing on a spoken word */
 export type NameTag = { name: string; role?: string; at?: At };
 export type CountScene = { type: 'count'; value: number; from?: number; prefix?: string; suffix?: string; label: string; sub?: string; decimals?: number; /** no counting up, no ticks, no colour, music dips: for deaths */ plain?: boolean };

@@ -468,7 +468,7 @@ const cmdCheck = (slugArg?: string) => {
     if (b.tts && /\[[^\]]*\]/.test(b.tts)) err(`beat ${i + 1} (${b.id}): tts uses [square] tags; this voice model wants <angle> tags ([…] marks speakers)`);
     const words = splitWords(b.say);
     if (isSilent(b) && ((i === 0 && !(b.scene.type === 'broll' && b.scene.hold)) || i === ep.beats.length - 1)) err(`beat ${i + 1} (${b.id}): the last beat needs narration, and so does the first unless it is a clip with its own sound ("hold")`);
-    if (i > 0 && isSilent(b) && isSilent(ep.beats[i - 1])) err(`beat ${i + 1} (${b.id}): two silent beats in a row; put a line of narration between them`);
+    if (i > 0 && isSilent(b) && isSilent(ep.beats[i - 1]) && !(b.scene.type === 'title' && ep.beats[i - 1].scene.type === 'broll')) err(`beat ${i + 1} (${b.id}): two silent beats in a row; only a chapter card may follow a clip with its own sound`);
     if (b.scene.type === 'title' && /^chapter\b/i.test(b.say)) warn(`beat ${i + 1} (${b.id}): the chapter card is read aloud; set "say": "" so it is a silent break`);
     const has = (q: string | number | undefined) => q === undefined || typeof q === 'number' || words.some((w) => nrm(w).startsWith(nrm(q.split('#')[0])));
     const refs: (string | number | undefined)[] = [b.stamp?.at, ...(b.sfx ?? []).map((s) => s.at), ...(b.shots ?? []).map((x) => x.at)];
