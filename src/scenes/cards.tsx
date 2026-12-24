@@ -78,7 +78,7 @@ const Tag: React.FC<{tag?: NameTag; film?: boolean}> = ({tag, film}) => {
   return (
     <>
       {!film && <AbsoluteFill style={{background: 'linear-gradient(transparent 62%, rgba(6,9,14,0.85))', opacity: k}} />}
-      <div style={{position: 'absolute', left: film ? FILM.x : 100, top: film ? FILM.y + FILM.h + 24 : 830, display: 'flex', gap: 24, opacity: k}}>
+      <div style={{position: 'absolute', left: film ? FILM.x : 100, top: film ? FILM.y + FILM.h + 24 : 775, display: 'flex', gap: 24, opacity: k}}>
         <div style={{width: 8, background: C.amber, transform: `scaleY(${io(seg(t, t0, t0 + 0.4))})`}} />
         <div style={{transform: `translateX(${-24 * (1 - k)}px)`, fontFamily: F.sans, textShadow: '0 2px 18px rgba(0,0,0,0.8)'}}>
           <div style={{fontWeight: 850, fontSize: 72, lineHeight: 1, letterSpacing: -1, color: '#fff'}}>{tag.name.toUpperCase()}</div>
@@ -370,6 +370,8 @@ export const Broll: React.FC<{scene: BrollScene; aiTag: string; reconTag: string
     <OffthreadVideo
       src={src}
       muted={!scene.hold}
+      // its own sound comes in and leaves softly, so it doesn't start on a cut-off word
+      volume={(f) => (scene.hold ? Math.min(1, f / (0.25 * fps), Math.max(0, (scene.hold * fps - f) / (0.4 * fps))) : 0)}
       // a reconstruction runs on the beat's clock, so cutting away and back doesn't restart it
       startFrom={Math.round(((scene.start ?? 0) + (recon ? offset ?? 0 : 0)) * fps)}
       style={{width: '100%', height: '100%', objectFit: 'cover', filter: !muted ? undefined : recon ? 'url(#one-accent)' : film ? 'saturate(0.3) brightness(0.72) contrast(1.2)' : mono(scene.color)}}
@@ -397,7 +399,7 @@ export const Broll: React.FC<{scene: BrollScene; aiTag: string; reconTag: string
       )}
       {scene.label && <PrintLabel label={scene.label} k={muted ? 1 : on(t, 0.4)} floating inset={film ? {x: FILM.x + 18, y: 1080 - FILM.y - FILM.h + 18} : undefined} />}
       {(scene.heard ?? []).filter((h) => t >= h.from && t < h.to).map((h) => (
-        <div key={h.from} style={{position: 'absolute', left: '10%', right: '10%', top: film ? FILM.y + FILM.h + 26 : layout.content.y + layout.content.h, textAlign: 'center', fontFamily: F.sans, fontWeight: 800, fontSize: scene.big?.title ? 38 : 56, lineHeight: 1.15, color: C.ink, textShadow: '0 2px 14px rgba(0,0,0,0.9)'}}>{`“${h.text}”`}</div>
+        <div key={h.from} style={{position: 'absolute', left: '10%', right: '10%', top: film ? FILM.y + FILM.h + 26 : layout.content.y + layout.content.h, textAlign: 'center', fontFamily: F.sans, fontWeight: 600, fontSize: scene.big?.title ? 30 : 36, lineHeight: 1.25, color: C.ink, textShadow: '0 2px 14px rgba(0,0,0,0.9)'}}>{`“${h.text}”`}</div>
       ))}
     </AbsoluteFill>
   );
@@ -410,7 +412,7 @@ export const Title: React.FC<{scene: TitleScene}> = ({scene}) => {
   return (
     <Center>
       {scene.kicker && <div style={{fontFamily: F.mono, fontWeight: 600, fontSize: 28, color: C.amber, opacity: on(t, 0.05), marginBottom: 18}}>{scene.kicker.toUpperCase()}</div>}
-      <div style={{fontFamily: F.sans, fontWeight: 900, fontSize: short ? 84 : 110, lineHeight: 1, color: C.ink, textAlign: 'center', opacity: on(t, 0.2, 0.5), transform: `translateY(${24 * (1 - on(t, 0.2, 0.5))}px)`}}>
+      <div style={{fontFamily: F.sans, fontWeight: 900, fontSize: short ? 84 : 110, lineHeight: 1, color: C.ink, textAlign: 'center', textWrap: 'balance', opacity: on(t, 0.2, 0.5), transform: `translateY(${24 * (1 - on(t, 0.2, 0.5))}px)`}}>
         {scene.title.toUpperCase()}
       </div>
       <div style={{width: 240 * on(t, 0.5, 0.6), height: 4, background: C.amber, marginTop: 28}} />

@@ -27,6 +27,11 @@ const late = o.words.map((w, i) => (i === 2 ? {...w, a: o.words[3].a - 0.01, b: 
 const held = openPauses(ep, late, o.dur, [[o.words[2].b, o.words[3].a], [o.words[5].b, o.words[6].a]]);
 assert.equal(held.pauses.length, 0);
 assert.ok(held.words[2].b <= o.words[2].b + 0.001 && held.words[2].a > held.words[1].a);
+// …or placed whole after it (a misheard name): the pause goes in the silence, never inside the next line's first word
+const [p2, n3] = [words[2].b, words[2].b + 0.6];
+const lost = words.map((w, i) => (i === 2 ? {...w, a: n3 + 0.1, b: n3 + 0.15} : i > 2 ? {...w, a: w.a + 0.8, b: w.b + 0.8} : w));
+const cut = openPauses(ep, lost, 7, [[p2, n3]]);
+assert.ok(cut.pauses[0].at > p2 && cut.pauses[0].at < n3);
 // a clip heard with its own sound (`hold`) is a silent beat that sets its own length
 const clip = {...ep, beats: ep.beats.map((b: any) => (b.id === 'c1' ? {...b, scene: {type: 'broll', src: 'v', hold: 8}} : b))};
 assert.ok(EpisodeSchema.safeParse(clip).success);

@@ -280,7 +280,8 @@ export const openPauses = (ep: Episode, words: Word[], dur: number, sil: [number
     const within = (n: number) => sil.map(([a, b]): [number, number] => [a + shift, b + shift]).filter(([a, b]) => a > (out[j - n]?.a ?? -1) && b < (out[j + n]?.a ?? Infinity) + 0.05);
     // a break opened by an earlier run is longer than any pause in speech, so look for it a few words either way
     const opened = within(4).filter((x) => len(x) > room - 0.4).sort((x, y) => gap(x) - gap(y))[0];
-    const real = opened ?? within(1).sort((x, y) => len(y) - len(x))[0];
+    // a misheard name can be timed after the pause, so if none sits between the two words take the longest close by: never cut into speech
+    const real = opened ?? [1, 3].map((n) => within(n).sort((x, y) => len(y) - len(x))[0]).find(Boolean);
     if (real) {
       for (let k = j - 1, end = real[0]; k >= 0 && out[k].b > end; end = out[k].a, k--) (out[k].b = +end.toFixed(3)), (out[k].a = +Math.min(out[k].a, end - 0.05).toFixed(3));
       for (let k = j, at = real[1]; k < out.length && out[k].a < at; at = out[k].a + 0.04, k++) (out[k].a = +at.toFixed(3)), (out[k].b = +Math.max(out[k].b, at + 0.05).toFixed(3));
