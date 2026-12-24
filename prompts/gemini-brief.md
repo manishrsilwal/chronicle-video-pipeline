@@ -163,6 +163,10 @@ The same scene is laid out for both 9:16 and 16:9, so describe *what* to show, n
 
 **More pictures inside a beat.** `"shots": [{"at": "mines", "scene": {…}}, …]` cuts to a new picture just before that word while the narrator goes on. A shot is a `photo`, `broll`, `doc` or `count`; list them in the order they are heard. Naming the beat's own reconstruction again returns to it where the voice is, not at its start. Shots are fact-checked like any scene.
 
+**Name tags.** `photo` and `broll` take `"tag": {"name": "Werner Franz", "role": "Cabin boy, 14", "at?": "Werner"}`: the person's name, lower left (wide video only). Tag every person the narrator names the first time they are on screen, and the person the story follows each time they come back after a gap. Never tag a face the source doesn't name.
+
+**No repeats, and draw what no camera saw.** Show one photo or clip at most twice, and never the same seconds of a clip twice (`npm run check` warns); the last beat may return to the opening picture. Before reusing footage, search again (Commons, archive.org's National Archives and newsreel collections) or draw a diagram. A long video wants 8 or more drawn infographics (reconstructions, maps): size, layout, route, timing, how it failed, how someone escaped, the theories. Each one explains something the footage can't, moves with the narration, and uses only sourced facts.
+
 **Focus text.** `photo` and `broll` take `"big": {"text": "24 JULY 1987", "small": "PERSIAN GULF", "at?": "word", "accent?": true, "up?": true}`: one to five large words over the darkened picture. Use it only when the viewer must hold on to one thing (a date, a place, a term, the number that matters), about once every 20 seconds at most. `accent` colours it, only when those words are the thing to look at. `up` moves it clear of something lower in the frame.
 
 **Map notes:**

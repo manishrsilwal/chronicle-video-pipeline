@@ -3,7 +3,7 @@ import {AbsoluteFill, Img, OffthreadVideo, staticFile, useVideoConfig} from 'rem
 import {C, F} from '../theme';
 import {epFile, eo, io, mix, norm, on, runAt, seg, useBeat} from '../anim';
 import {Scrim} from '../components/chrome';
-import type {BarsScene, BigText, BrollScene, CountScene, DocScene, DossierScene, PhotoScene, QuoteScene, TimelineScene, TitleScene, VersusScene} from '../types';
+import type {BarsScene, BigText, BrollScene, CountScene, DocScene, DossierScene, NameTag, PhotoScene, QuoteScene, TimelineScene, TitleScene, VersusScene} from '../types';
 
 const Center: React.FC<{children: React.ReactNode; style?: React.CSSProperties}> = ({children, style}) => {
   const {layout} = useBeat();
@@ -51,6 +51,25 @@ const Big: React.FC<{big?: BigText}> = ({big}) => {
       <div style={{position: 'absolute', left: short ? 120 : 100, right: short ? 140 : 100, top: short ? 720 : big.up ? 270 : 530, textAlign: 'center', fontFamily: F.sans, color: '#fff', textShadow: '0 4px 40px rgba(0,0,0,0.7)', opacity: k, transform: `translateY(-50%) scale(${1 + Math.max(0, t - t0) * 0.006})`}}>
         {big.small && <div style={{fontWeight: 600, fontSize: short ? 38 : 50, letterSpacing: short ? 5 : 9, marginBottom: 14}}>{big.small.toUpperCase()}</div>}
         <div style={{fontWeight: 850, fontSize: size, lineHeight: 1, letterSpacing: -2, color: big.accent ? C.amber : '#fff'}}>{big.text.toUpperCase()}</div>
+      </div>
+    </>
+  );
+};
+
+/** who this is: name and role, lower left; under the picture when an old film is framed on black */
+const Tag: React.FC<{tag?: NameTag; film?: boolean}> = ({tag, film}) => {
+  const {t, at, layout} = useBeat();
+  if (!tag || layout.format === 'short') return null;
+  const t0 = at(tag.at, 0.2), k = on(t, t0, 0.4);
+  return (
+    <>
+      {!film && <AbsoluteFill style={{background: 'linear-gradient(transparent 62%, rgba(6,9,14,0.85))', opacity: k}} />}
+      <div style={{position: 'absolute', left: film ? FILM.x : 100, top: film ? FILM.y + FILM.h + 24 : 830, display: 'flex', gap: 24, opacity: k}}>
+        <div style={{width: 8, background: C.amber, transform: `scaleY(${io(seg(t, t0, t0 + 0.4))})`}} />
+        <div style={{transform: `translateX(${-24 * (1 - k)}px)`, fontFamily: F.sans, textShadow: '0 2px 18px rgba(0,0,0,0.8)'}}>
+          <div style={{fontWeight: 850, fontSize: 72, lineHeight: 1, letterSpacing: -1, color: '#fff'}}>{tag.name.toUpperCase()}</div>
+          {tag.role && <div style={{fontWeight: 600, fontSize: 32, marginTop: 10, color: C.ink}}>{tag.role}</div>}
+        </div>
       </div>
     </>
   );
@@ -114,6 +133,7 @@ export const Photo: React.FC<{scene: PhotoScene}> = ({scene}) => {
         {!muted && <AbsoluteFill style={{background: 'rgba(11,14,20,0.18)'}} />}
         {!muted && <Scrim layout={layout} />}
         <Big big={scene.big} />
+        <Tag tag={scene.tag} />
         {scene.label && <PrintLabel label={scene.label} sub={scene.sub} k={muted ? 1 : on(t, 0.5)} floating />}
       </AbsoluteFill>
     );
@@ -355,6 +375,7 @@ export const Broll: React.FC<{scene: BrollScene; aiTag: string; reconTag: string
       {!recon && !muted && <AbsoluteFill style={{background: 'rgba(11,14,20,0.22)'}} />}
       {!muted && !film && <Scrim layout={layout} a={recon ? 0.3 : 0.9} />}
       <Big big={scene.big} />
+      <Tag tag={scene.tag} film={film} />
       {(isAi || recon) && (
         <div style={{position: 'absolute', right: layout.format === 'short' ? 150 : 60, top: layout.format === 'short' ? 400 : 140, fontFamily: F.mono, fontWeight: 500, fontSize: 18, color: 'rgba(236,230,216,0.75)', background: 'rgba(10,12,17,0.6)', padding: '3px 8px'}}>
           {recon ? reconTag : aiTag}

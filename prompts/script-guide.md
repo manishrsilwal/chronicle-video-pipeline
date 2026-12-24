@@ -92,6 +92,10 @@ Add voice tags so the read sounds like a person telling the story, not a list be
 
 **More pictures inside a beat.** `"shots": [{"at": "mines", "scene": {…}}, …]` cuts to a new picture just before that word while the narrator goes on. A shot is a `photo`, `broll`, `doc` or `count`; list them in the order they are heard. Naming the beat's own reconstruction again returns to it where the voice is, not at its start. Shots are fact-checked like any scene.
 
+**Name tags.** `photo` and `broll` take `"tag": {"name": "Werner Franz", "role": "Cabin boy, 14", "at?": "Werner"}`: the person's name, lower left (wide video only). Tag every person the narrator names the first time they are on screen, and the person the story follows each time they come back after a gap. Never tag a face the source doesn't name.
+
+**No repeats, and draw what no camera saw.** Show one photo or clip at most twice, and never the same seconds of a clip twice (`npm run check` warns); the last beat may return to the opening picture. Before reusing footage, search again (Commons, archive.org's National Archives and newsreel collections) or draw a diagram. A long video wants 8 or more drawn infographics (reconstructions, maps): size, layout, route, timing, how it failed, how someone escaped, the theories. Each one explains something the footage can't, moves with the narration, and uses only sourced facts.
+
 **Focus text.** `photo` and `broll` take `"big": {"text": "24 JULY 1987", "small": "PERSIAN GULF", "at?": "word", "accent?": true, "up?": true}`: one to five large words over the darkened picture. Use it only when the viewer must hold on to one thing (a date, a place, a term, the number that matters), about once every 20 seconds at most. `accent` colours it, only when those words are the thing to look at. `up` moves it clear of something lower in the frame.
 
 Also: `"ring": [x, y, rx, ry]` on a `photo` circles the thing to look at (fractions of the 16:9 frame; wide video only). `"color": true` keeps a photo's own colours in the mono look. `"film": true` on a `broll` frames old 4:3 film on black instead of stretching it; keep soft footage short.

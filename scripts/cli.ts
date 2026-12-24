@@ -47,7 +47,7 @@ import {
 import {EpisodeSchema} from './lib/schema';
 import {assetFiles, cmdRecon} from './lib/recon';
 import {capturePage, govPage} from './lib/page';
-import {HOLD, slowSpots} from './lib/pace';
+import {HOLD, MAX_SHOWS, repeats, slowSpots} from './lib/pace';
 import {beatWindows, scenesOf, shotWindows} from '../src/timeline';
 import {makeAt, runAt} from '../src/anim';
 import type {Credit, Episode, EpisodeProps, Format, Timings} from '../src/types';
@@ -549,6 +549,8 @@ const cmdCheck = (slugArg?: string) => {
     }
     if (fm.includes('wide') && t.beats.length === ep.beats.length)
       for (const s of slowSpots(ep, t)) warn(`opening: ${(s.to - s.from).toFixed(1)} s with nothing new to look at from ${s.from.toFixed(1)} s (beat "${s.beat}"); in the first minute aim for 6, at most ${HOLD}: add a shot, focus text or a cue`);
+    if (t.beats.length === ep.beats.length)
+      for (const r of repeats(ep, t)) warn(`repeated picture: "${r.src}" is shown ${r.shows}× (${r.beats.join(', ')})${r.sameMoment.length ? `, the same moment again in ${r.sameMoment.join(', ')}` : ''}; aim for ${MAX_SHOWS} at most: use another picture or a diagram`);
   }
   bad ? warn(`${bad} problem(s)`) : log('check passed');
   return bad;

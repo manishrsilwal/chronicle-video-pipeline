@@ -5,10 +5,11 @@ const lon = z.number().min(-180).max(180);
 const lat = z.number().min(-85).max(85);
 
 const big = z.object({text: z.string(), small: z.string().optional(), at, accent: z.boolean().optional(), up: z.boolean().optional()}).optional();
+const tag = z.object({name: z.string(), role: z.string().optional(), at}).optional();
 const frac = z.number().min(0).max(1);
 const count = z.object({type: z.literal('count'), value: z.number(), from: z.number().optional(), prefix: z.string().optional(), suffix: z.string().optional(), label: z.string(), sub: z.string().optional(), decimals: z.number().optional(), plain: z.boolean().optional()});
-const photo = z.object({type: z.literal('photo'), src: z.string(), mode: z.enum(['full', 'print']).optional(), focus: z.tuple([z.number(), z.number()]).optional(), zoom: z.tuple([z.number(), z.number()]).optional(), label: z.string().optional(), sub: z.string().optional(), big, ring: z.tuple([frac, frac, frac, frac]).optional(), color: z.boolean().optional()});
-const broll = z.object({type: z.literal('broll'), src: z.string(), ai: z.boolean().optional(), start: z.number().optional(), label: z.string().optional(), hold: z.number().min(2).max(20).optional(), heard: z.array(z.object({from: z.number(), to: z.number(), text: z.string()})).optional(), big, film: z.boolean().optional(), color: z.boolean().optional()});
+const photo = z.object({type: z.literal('photo'), src: z.string(), mode: z.enum(['full', 'print']).optional(), focus: z.tuple([z.number(), z.number()]).optional(), zoom: z.tuple([z.number(), z.number()]).optional(), label: z.string().optional(), sub: z.string().optional(), big, ring: z.tuple([frac, frac, frac, frac]).optional(), color: z.boolean().optional(), tag});
+const broll = z.object({type: z.literal('broll'), src: z.string(), ai: z.boolean().optional(), start: z.number().optional(), label: z.string().optional(), hold: z.number().min(2).max(20).optional(), heard: z.array(z.object({from: z.number(), to: z.number(), text: z.string()})).optional(), big, film: z.boolean().optional(), color: z.boolean().optional(), tag});
 const doc = z.object({type: z.literal('doc'), src: z.string(), label: z.string().optional()});
 /** pictures a beat cuts to; a clip with its own sound (hold) is a beat of its own */
 const shot = z.discriminatedUnion('type', [count, photo, broll, doc]).refine((s) => !(s.type === 'broll' && (s.hold || s.heard)), 'a shot plays silently under the narrator: "hold" and "heard" belong to a beat of their own');

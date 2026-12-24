@@ -89,7 +89,7 @@ export const cutOnly = async (ans: GeminiAnswer, verdicts: Verdict[], rules: str
 ---
 
 This episode still fails fact-checking on the claims below, after every rewrite. You may now ONLY DELETE WORDS:
-- remove each failed claim wherever it appears: the narration ("say"), headers, stamps, and any on-screen text in a scene (labels, titles, kickers, lines, foot notes, timeline and bar labels, attributions, "big" focus text), including the scenes in a beat's "shots", by deleting words, or a whole line, header line, stamp or label;
+- remove each failed claim wherever it appears: the narration ("say"), headers, stamps, and any on-screen text in a scene (labels, titles, kickers, lines, foot notes, timeline and bar labels, attributions, "big" focus text, "tag" names and roles), including the scenes in a beat's "shots", by deleting words, or a whole line, header line, stamp or label;
 - a quote's "text" is someone's exact words: never cut inside it;
 - never add, replace, reword or reorder a word (a comma or capital letter may change where a cut needs it); what is left must still read as whole, correct sentences;
 - change nothing else in the JSON: same beats in the same order, same scene types, images, numbers and "at" cue words (keep each cue word in its beat's narration);
@@ -323,7 +323,7 @@ export const extractClaims = async (ans: GeminiAnswer): Promise<Claim[]> => {
   const shown = ep.beats.flatMap(scenesOf) as {key: string; scene: any}[];
   const labels: Claim[] = shown.flatMap(({key, scene: s}) => (isLabel(s) ? [{claim: `On-screen label on the photo ${ep.assets![s.src].commons}: "${s.label}"`, source: `IMG-${s.src}`, img: {beat: key, key: s.src, title: ep.assets![s.src].commons!}}] : []));
   const onScreen = ep.beats.map((b, i) => {
-    const text = (s: any) => [isLabel(s) ? '' : s.label, s.sub, s.title, s.kicker, s.text, s.who, s.when, s.name, s.years, ...(s.facts ?? []), ...(s.items ?? []).map((x: any) => [x.label, x.note, x.year].filter(Boolean).join(' ')), s.left?.lines?.join(' '), s.right?.lines?.join(' '), ...(s.points ?? []).map((p: any) => `${p.name} (${p.lat}, ${p.lon})`), s.big?.small, s.big?.text, s.type === 'count' ? `${s.prefix ?? ''}${s.value}${s.suffix ?? ''} ${s.label}` : '', s.type === 'doc' && ep.assets?.[s.src]?.page ? `page shown, with this line highlighted: "${ep.assets[s.src].page!.quote}"` : ''];
+    const text = (s: any) => [isLabel(s) ? '' : s.label, s.sub, s.title, s.kicker, s.text, s.who, s.when, s.name, s.years, ...(s.facts ?? []), ...(s.items ?? []).map((x: any) => [x.label, x.note, x.year].filter(Boolean).join(' ')), s.left?.lines?.join(' '), s.right?.lines?.join(' '), ...(s.points ?? []).map((p: any) => `${p.name} (${p.lat}, ${p.lon})`), s.big?.small, s.big?.text, s.tag?.name, s.tag?.role, s.type === 'count' ? `${s.prefix ?? ''}${s.value}${s.suffix ?? ''} ${s.label}` : '', s.type === 'doc' && ep.assets?.[s.src]?.page ? `page shown, with this line highlighted: "${ep.assets[s.src].page!.quote}"` : ''];
     const bits = [b.say, ...(b.header ?? []), b.stamp ? `${b.stamp.top} ${b.stamp.main}` : '', ...scenesOf(b).flatMap(({scene}) => text(scene))];
     return `Beat ${i + 1}: ${bits.filter(Boolean).join(' | ')}`;
   });

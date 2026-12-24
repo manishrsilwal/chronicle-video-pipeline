@@ -19,14 +19,16 @@ export type MapScene = {
 };
 /** focus text: 1–5 large words over the darkened picture (wide layout), landing on a spoken word */
 export type BigText = { text: string; small?: string; at?: At; /** in the accent colour: only for the thing to look at */ accent?: boolean; /** upper part of the frame, clear of what is below */ up?: boolean };
+/** a person's name on screen (wide layout), lower left, landing on a spoken word */
+export type NameTag = { name: string; role?: string; at?: At };
 export type CountScene = { type: 'count'; value: number; from?: number; prefix?: string; suffix?: string; label: string; sub?: string; decimals?: number; /** no counting up, no ticks, no colour, music dips: for deaths */ plain?: boolean };
-export type PhotoScene = { type: 'photo'; src: string; mode?: 'full' | 'print'; focus?: [number, number]; zoom?: [number, number]; label?: string; sub?: string; big?: BigText; /** circle the thing to look at: centre x, y and radii, as fractions of the 16:9 frame */ ring?: [number, number, number, number]; /** keep the photo's own colours in the muted look */ color?: boolean };
+export type PhotoScene = { type: 'photo'; src: string; mode?: 'full' | 'print'; focus?: [number, number]; zoom?: [number, number]; label?: string; sub?: string; big?: BigText; /** circle the thing to look at: centre x, y and radii, as fractions of the 16:9 frame */ ring?: [number, number, number, number]; /** keep the photo's own colours in the muted look */ color?: boolean; tag?: NameTag };
 export type DossierScene = { type: 'dossier'; src: string; name: string; years?: string; facts?: string[] };
 export type BarsScene = { type: 'bars'; title?: string; items: { label: string; value: number; note?: string; at?: At; dim?: boolean }[]; max?: number };
 export type QuoteScene = { type: 'quote'; text: string; who: string; when?: string; /** the quote's words appear here; the attribution shows from the start */ at?: At };
 export type VersusScene = { type: 'versus'; title?: string; left: { lines: string[]; foot?: string }; right: { lines: string[]; foot?: string }; at?: At };
 export type TimelineScene = { type: 'timeline'; items: { year: string; label: string; at?: At }[] };
-export type BrollScene = { type: 'broll'; src: string; ai?: boolean; start?: number; label?: string; /** seconds the clip plays alone with its own sound, no narration (say: "") and no music */ hold?: number; /** words heard in the clip, captioned on screen and in the .srt; times are seconds into the beat */ heard?: { from: number; to: number; text: string }[]; big?: BigText; /** old 4:3 film: framed on black in the wide video instead of stretched to fill it */ film?: boolean; color?: boolean };
+export type BrollScene = { type: 'broll'; src: string; ai?: boolean; start?: number; label?: string; /** seconds the clip plays alone with its own sound, no narration (say: "") and no music */ hold?: number; /** words heard in the clip, captioned on screen and in the .srt; times are seconds into the beat */ heard?: { from: number; to: number; text: string }[]; big?: BigText; /** old 4:3 film: framed on black in the wide video instead of stretched to fill it */ film?: boolean; color?: boolean; tag?: NameTag };
 /** a real page: the camera sits on the quoted line and a highlighter follows the voice. The narrator reads the quote word for word in this beat */
 export type DocScene = { type: 'doc'; /** an asset with `page` */ src: string; label?: string };
 export type TitleScene = { type: 'title'; kicker?: string; title: string };

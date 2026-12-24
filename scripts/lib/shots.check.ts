@@ -4,7 +4,7 @@ import assert from 'node:assert';
 import {buildTimings, openPauses} from './core';
 import {cutsOf} from './grounded';
 import {govPage} from './page';
-import {slowSpots} from './pace';
+import {repeats, slowSpots} from './pace';
 import {EpisodeSchema} from './schema';
 import {makeAt, runAt} from '../../src/anim';
 import {LEAD, scenesOf, shotWindows} from '../../src/timeline';
@@ -23,6 +23,18 @@ assert.equal(runAt(W, 'the ship struck'), -1);
 const t = buildTimings(ep, [...W, {w: 'Done', beat: 1, a: 20, b: 20.4}, {w: 'now.', beat: 1, a: 20.5, b: 21}], 21, false);
 assert.equal(slowSpots(ep, t).length, 0);
 assert.equal(slowSpots({...ep, beats: [{...b, shots: undefined}, ep.beats[1]]}, t).length, 1);
+// repeats: the same second of a clip twice, or one picture three times; a reconstruction and a later part of the clip are fine
+const vid = (start: number, at = 'mines') => ({at, scene: {type: 'broll', src: 'v', start}});
+const rep = (shots: any[], assets = {}) => repeats({...ep, assets, beats: [{...b, scene: {type: 'broll', src: 'v'}, shots}, ep.beats[1]]}, t);
+assert.deepEqual(rep([vid(2)]).map((r) => r.sameMoment), [['open']]);
+assert.equal(rep([vid(30)]).length, 0);
+assert.equal(rep([vid(30), vid(60, 'tanker')])[0].shows, 3);
+assert.equal(rep([vid(2)], {v: {recon: {labels: []}}}).length, 0);
+// a name tag is on-screen text: the gate may cut it, not invent it
+const tagged: any = structuredClone(ep); tagged.beats[0].shots[0].scene.tag = {name: 'Ann Lee', role: 'Lookout'};
+assert.ok(EpisodeSchema.parse(tagged).beats[0].shots![0].scene.hasOwnProperty('tag'));
+const retag: any = structuredClone(tagged); retag.beats[0].shots[0].scene.tag.role = 'Captain';
+assert.match(cutsOf(tagged, retag) as string, /words added/);
 // the gate: text in a shot may be cut, never added to or moved
 const cut = (f: (s: any) => void) => { const c = structuredClone(ep); f(c.beats[0].shots); return cutsOf(ep, c); };
 assert.deepEqual(cut((s) => (s[0].scene.label = 'Mines')), ['beat "open#1" scene.label: "Mines, 1987" → "Mines"']);
