@@ -7,6 +7,7 @@
 It runs the YouTube channel [Scribe of the Hour](https://www.youtube.com/@ScribeOfTheHour). Videos made with it:
 
 <!-- videos -->
+- [What Lit the Hindenburg? Every Camera Missed the Moment (1937)](https://youtu.be/zd1Hg_LWkDk)
 - [This Tanker Hit a Mine, Then Led Its Own Escorts (Tanker War, 1987)](https://youtu.be/aauoEEZZD44)
 - [Is the Molasses Tank Still Under a Boston Ballfield?](https://youtu.be/fswkOwLXNeE)
 <!-- /videos -->
