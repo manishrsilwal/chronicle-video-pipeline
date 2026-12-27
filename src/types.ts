@@ -20,21 +20,21 @@ export type MapScene = {
 /** focus text: 1–5 large words over the darkened picture (wide layout), landing on a spoken word */
 export type BigText = { text: string; small?: string; at?: At; /** in the accent colour: only for the thing to look at */ accent?: boolean; /** upper part of the frame, clear of what is below */ /** the film's opening title: spaced letters over a lighter picture, `small` underneath, `over` above it ("Episode 3") */ title?: boolean; over?: string; up?: boolean };
 /** a person's name on screen (wide layout), lower left, landing on a spoken word */
-export type NameTag = { name: string; role?: string; at?: At };
-export type CountScene = { type: 'count'; value: number; from?: number; prefix?: string; suffix?: string; label: string; sub?: string; decimals?: number; /** no counting up, no ticks, no colour, music dips: for deaths */ plain?: boolean };
-export type PhotoScene = { type: 'photo'; src: string; mode?: 'full' | 'print'; focus?: [number, number]; zoom?: [number, number]; label?: string; sub?: string; big?: BigText; /** circle the thing to look at: centre x, y and radii, as fractions of the 16:9 frame */ ring?: [number, number, number, number]; /** keep the photo's own colours in the muted look */ color?: boolean; tag?: NameTag };
+export type NameTag = { name: string; role?: string; at?: At; /** the word (or second) at which the name goes again; without it it stays */ out?: string | number};
+export type CountScene = { type: 'count'; value: number; from?: number; prefix?: string; suffix?: string; label: string; sub?: string; decimals?: number; /** no counting up, no ticks, no colour, music dips: for deaths */ plain?: boolean; /** a picture behind the card, darkened, so a number or a timeline never sits on an empty table */ src?: string; focus?: [number, number]; zoom?: [number, number]; };
+export type PhotoScene = { type: 'photo'; src: string; mode?: 'full' | 'print'; focus?: [number, number]; zoom?: [number, number]; label?: string; sub?: string; big?: BigText; /** circle the thing to look at: centre x, y and radii, as fractions of the 16:9 frame */ ring?: [number, number, number, number]; /** keep the photo's own colours in the muted look */ color?: boolean; /** a print kept small (a hard picture: a body, a wound) */ small?: boolean; tag?: NameTag };
 export type DossierScene = { type: 'dossier'; src: string; name: string; years?: string; facts?: string[] };
 export type BarsScene = { type: 'bars'; title?: string; items: { label: string; value: number; note?: string; at?: At; dim?: boolean }[]; max?: number };
 export type QuoteScene = { type: 'quote'; text: string; who: string; when?: string; /** the quote's words appear here; the attribution shows from the start */ at?: At };
-export type VersusScene = { type: 'versus'; title?: string; left: { lines: string[]; foot?: string }; right: { lines: string[]; foot?: string }; at?: At };
-export type TimelineScene = { type: 'timeline'; items: { year: string; label: string; at?: At }[] };
-export type BrollScene = { type: 'broll'; src: string; ai?: boolean; start?: number; label?: string; /** seconds the clip plays alone with its own sound, no narration (say: "") and no music */ hold?: number; /** words heard in the clip, captioned on screen and in the .srt; times are seconds into the beat */ heard?: { from: number; to: number; text: string }[]; big?: BigText; /** old 4:3 film: framed on black in the wide video instead of stretched to fill it */ film?: boolean; color?: boolean; tag?: NameTag };
+export type VersusScene = { type: 'versus'; title?: string; /** a full picture behind the cards (slow push-in, darkened), so the first frame is never an empty card */ src?: string; focus?: [number, number]; zoom?: [number, number]; /** each card may land on its own spoken word: left.at (default: at once), right.at (default: the scene's at) */ left: { lines: string[]; foot?: string; at?: At }; right: { lines: string[]; foot?: string; at?: At }; at?: At };
+export type TimelineScene = { type: 'timeline'; items: { year: string; label: string; at?: At }[]; /** a picture behind the card, darkened, so a number or a timeline never sits on an empty table */ src?: string; focus?: [number, number]; zoom?: [number, number]; };
+export type BrollScene = { type: 'broll'; src: string; ai?: boolean; start?: number; label?: string; /** seconds the clip plays alone with its own sound, no narration (say: "") and no music */ hold?: number; /** with hold: the score plays on under the clip's own sound */ scored?: boolean; /** words heard in the clip, captioned on screen and in the .srt; times are seconds into the beat */ heard?: { from: number; to: number; text: string }[]; big?: BigText; /** old 4:3 film: framed on black in the wide video instead of stretched to fill it */ film?: boolean; color?: boolean; tag?: NameTag };
 /** a real page: the camera sits on the quoted line and a highlighter follows the voice. The narrator reads the quote word for word in this beat */
 export type DocScene = { type: 'doc'; /** an asset with `page` */ src: string; label?: string };
 export type TitleScene = { type: 'title'; kicker?: string; title: string };
 export type Scene = MapScene | CountScene | PhotoScene | DossierScene | BarsScene | QuoteScene | VersusScene | TimelineScene | BrollScene | TitleScene | DocScene;
 /** what a beat can cut to while the narrator goes on talking */
-export type ShotScene = PhotoScene | BrollScene | CountScene | DocScene;
+export type ShotScene = PhotoScene | BrollScene | CountScene | DocScene | QuoteScene | VersusScene;
 
 export type SfxName = 'tick' | 'paper' | 'whoosh' | 'stamp' | 'glass' | 'switch' | 'scratch';
 
@@ -55,7 +55,7 @@ export type Beat = {
 };
 
 /** recon: a code-drawn reconstruction (scripts/lib/recon.ts); its labels are the only text it may show */
-export type Asset = { file?: string; commons?: string; credit?: string; license?: string; url?: string; ai?: boolean; recon?: { labels: string[] }; page?: DocPage };
+export type Asset = { file?: string; commons?: string; credit?: string; license?: string; url?: string; ai?: boolean; recon?: { labels: string[]; /** a real photo laid on a table in 3D, so no RECONSTRUCTION mark */ print?: boolean; /** keep real red (blood, danger) instead of joining it to the amber */ red?: boolean }; /** the 3D clip's own quiet sound, as long as its beat (episodes/<slug>/sound) */ sound?: string; page?: DocPage };
 /** a page captured by npm run images: size and one box per quoted word (x, y, w, h), in page pixels */
 export type DocPage = { url: string; quote: string; /** a copy of the page saved from a browser (e.g. img/page.html), for a site that refuses tools */ saved?: string; w?: number; h?: number; boxes?: number[][] };
 
@@ -64,6 +64,8 @@ export type Episode = {
   title: string;
   /** one sentence for the description's first line */
   hook?: string;
+  /** social caption: a hook sentence and one question; replaces title + summary on Facebook, Instagram and TikTok */
+  caption?: string;
   music?: string | null;
   /** louder (+) or quieter (-) music than the channel's level, in dB */
   musicDb?: number;
@@ -82,8 +84,14 @@ export type Episode = {
   formats?: Format[];
   /** a Short cut from a long video: links back to it on the end card and in the description */
   longForm?: { slug: string; title?: string; url?: string };
+  /** a long video's end card points to another episode that already exists (and the upload's end screen links it): never a promise of a video not made */
+  next?: { slug: string; title: string; /** its thumbnail, a file in this episode's folder */ img?: string };
   /** YouTube thumbnail (long videos): ≤ 5 words of text, a short kicker, and which photo asset; text is fact-checked like other on-screen text */
   thumbnail?: { text?: string; kicker?: string; src?: string };
+  /** tick YouTube's "altered or synthetic content" even without AI footage: real people acted out in 3D */
+  synthetic?: boolean;
+  /** replaces "Music and sound effects: original." in the description when recordings by others are used */
+  soundCredit?: string;
 };
 
 export type Word = { w: string; a: number; b: number; beat: number };

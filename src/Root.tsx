@@ -12,7 +12,7 @@ const fontHandle = delayRender('brand fonts');
 loadBrandFonts().then(() => continueRender(fontHandle));
 
 const calc = ({props}: {props: EpisodeProps}) => ({
-  durationInFrames: Math.ceil(totalSeconds(props.timings) * channel.fps),
+  durationInFrames: Math.ceil(totalSeconds(props.timings, props.episode) * channel.fps),
   props,
 });
 

@@ -419,7 +419,7 @@ export const uploadEpisode = async (slug: string, steps: Steps) => {
   if (!fs.existsSync(video)) throw new Error(`no render at ${video}`);
   const full = await steps.describe(slug);
   const description = full.split('\n--- upload checklist')[0].trim();
-  const synthetic = Object.values(ep.assets ?? {}).some((a) => a.ai);
+  const synthetic = ep.synthetic || Object.values(ep.assets ?? {}).some((a) => a.ai);
   const title = format === 'short' && !/#shorts/i.test(ep.title) ? `${ep.title} #Shorts`.slice(0, 100) : ep.title;
   const id = await yt.upload(video, {title, description, tags: ep.tags, categoryId: channel.youtube?.categoryId, language: channel.youtube?.language, synthetic});
   const srt = path.join(outDir(slug), `${slug}.srt`);

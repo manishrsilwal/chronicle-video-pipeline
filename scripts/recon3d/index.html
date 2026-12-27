@@ -15,6 +15,7 @@ const [words, labels] = await Promise.all([get('words.json'), get('labels.json')
 await Promise.all([document.fonts.load('750 44px Archivo'), document.fonts.load('850 92px Archivo')]);
 const st = makeStage(words, labels);
 const draw = await build(st);
+await Promise.all(st.loading);
 window.DUR = words.dur;
 window.render = t => st.render(t, draw);
 window.render(0); window.READY = true;

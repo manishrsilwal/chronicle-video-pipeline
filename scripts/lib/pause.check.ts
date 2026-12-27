@@ -3,8 +3,9 @@ import assert from 'node:assert';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import {CHAPTER_PAUSE, alignWords, buildTimings, estimateWords, fullScript, joinPauses, openPauses, padWav, scriptWords, snapToSilences, spokenTag, toSrt, wavDuration, wavFromPcm16} from './core';
+import {CHAPTER_PAUSE, alignWords, buildTimings, estimateWords, fullScript, joinPauses, openPauses, padWav, scriptWords, snapToSilences, spokenTag, sentenceCase, toSrt, wavDuration, wavFromPcm16} from './core';
 import {EpisodeSchema} from './schema';
+import {beatWindows, chapterDark} from '../../src/timeline';
 const scene = {type: 'title', title: 'x'};
 const ep: any = {slug: 's', title: 't', sources: ['s'], beats: [{id: 'a', say: 'One line here.', scene}, {id: 'c1', say: '', scene}, {id: 'b', say: 'Two lines here.', scene}, {id: 'c2', say: '', scene}, {id: 'd', say: 'The end.', scene}]};
 assert.equal(scriptWords(ep).length, 8); // a silent beat adds no empty word
@@ -44,7 +45,12 @@ const heard = {...clip, beats: clip.beats.map((b: any) => (b.id === 'c1' ? {...b
 const srt = toSrt(buildTimings(heard, h.words, h.dur, false), heard).split('\n\n');
 assert.deepEqual([srt[0], srt[1], srt[2]].map((c) => c.trim().split('\n')[2]), ['One line here.', '[Original audio] Evacuate.', 'Two lines here.']);
 const t = buildTimings(ep, o.words, o.dur, false);
-assert.ok(t.beats[1].start > t.beats[0].end && t.beats[1].end === t.beats[2].start && t.beats[1].end - t.beats[1].start > 2.8);
+assert.ok(t.beats[1].start > t.beats[0].end && t.beats[1].end === t.beats[2].start && t.beats[1].end - t.beats[1].start > 3.7);
+// around a card the last picture stays 1.3 s after its last word and the next one is up 0.9 s before its first; the fades are black at both cuts
+const [w0, card, w2] = beatWindows(t);
+assert.ok(Math.abs(w0.end - o.words[2].b - 1.3) < 0.01 && Math.abs(o.words[3].a - w2.start - 0.9) < 0.01);
+const dark = (x: number) => chapterDark([card], x);
+assert.ok(dark(o.words[2].b) === 0 && dark(card.start) === 1 && dark((card.start + card.end) / 2) === 0 && dark(card.end) === 1 && dark(o.words[3].a) < 0.02);
 const wav = path.join(os.tmpdir(), `pause-check-${process.pid}.wav`);
 fs.writeFileSync(wav, wavFromPcm16(Buffer.alloc(6 * 48000 * 2, 1), 48000));
 padWav(wav, o.pauses);
@@ -52,6 +58,13 @@ assert.ok(Math.abs(wavDuration(wav) - o.dur) < 0.001);
 const s = fs.readFileSync(wav), at = 44 + Math.round((o.pauses[0].at + 1) * 48000) * 2;
 assert.equal(s.readInt16LE(at), 0); // silent inside the pause
 assert.notEqual(s.readInt16LE(44), 0);
+// a cut that lands on a word's first sound moves back into the gap before it
+const loud = Buffer.alloc(2 * 48000 * 2);
+for (let i = 0; i < 2 * 48000; i++) if (i < 0.8 * 48000 || i > 1.0 * 48000) loud.writeInt16LE(i % 2 ? 9000 : -9000, i * 2);
+fs.writeFileSync(wav, wavFromPcm16(loud, 48000));
+padWav(wav, [{at: 1.06, add: 1}]);
+assert.notEqual(fs.readFileSync(wav).readInt16LE(44 + Math.round(2.03 * 48000) * 2), 0); // the word is whole after the pause
+assert.equal(fs.readFileSync(wav).readInt16LE(44 + Math.round(1.02 * 48000) * 2), 0);
 fs.unlinkSync(wav);
 // a line starts where its speech starts, not at the start of the pause before it (real cases from the Tanker War)
 const W = (w: string, beat: number, a: number) => ({w, beat, a, b: a + 0.2});
@@ -64,7 +77,7 @@ assert.equal(snapToSilences([W('done.', 0, 0.5), W('Then', 1, 1.5), W('Iraq', 1,
 const two: any = {beats: [{id: 'a', say: 'One.', scene: {type: 'photo'}}, {id: 't', say: '', scene: {type: 'broll', hold: 7}}, {id: 'c', say: '', scene: {type: 'title'}}, {id: 'b', say: 'Two.', scene: {type: 'photo'}}]};
 const o2 = openPauses(two, [W('One.', 0, 0.5), W('Two.', 3, 1.2)], 2);
 assert.ok(Math.abs(o2.words[1].a - (0.7 + 7.5 + CHAPTER_PAUSE)) < 0.01 && o2.pauses.length === 1);
-assert.deepEqual(buildTimings(two, o2.words, o2.dur, false).beats.map((b) => +b.start.toFixed(2)), [0.5, 1.2, 8.7, 11.6]);
+assert.deepEqual(buildTimings(two, o2.words, o2.dur, false).beats.map((b) => +b.start.toFixed(2)), [0.5, 1.2, 8.7, 13.45]);
 assert.equal(openPauses(two, o2.words, o2.dur).pauses.length, 0);
 // "7.25" heard as one word covers "Seven twenty-five."; the next word keeps its own time
 const clock = {beats: [{id: 'a', say: 'Seven twenty-five. Four minutes', scene: {type: 'title'}}]} as any;
@@ -74,3 +87,7 @@ assert.ok(got[1].a > 1.2 && got[1].a < 1.8 && got[1].b <= 2.31 && got[2].a === 3
 assert.equal(spokenTag(clock, said), null);
 assert.equal(spokenTag(clock, [...said, {text: 'Long', a: 5, b: 5.2}, {text: 'pause.', a: 5.2, b: 5.6}])?.at, 5);
 console.log('silent chapter checks pass');
+// a Short's closing title line is subtitled in sentence case; names keep their capital
+const tw = ['Felix', 'Yusupov', 'wrote', 'it.', 'Rasputin', "Didn't", 'Die', 'the', 'Way', 'His', 'Killer', 'Said.'].map((w, i) => ({w, beat: i < 4 ? 0 : 1, a: i, b: i + 0.5}));
+assert.deepEqual(sentenceCase(tw).map((w) => w.w).slice(4).join(' '), "Rasputin didn't die the way his killer said.");
+assert.equal(sentenceCase(tw)[1].w, 'Yusupov');

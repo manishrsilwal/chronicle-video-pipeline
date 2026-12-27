@@ -85,7 +85,7 @@
       "factCheck": "sonnet",
       "revise": "sonnet",
       "cut": "haiku",
-      "cutdowns": "sonnet",
+      "cutdowns": "opus",
       "review": "sonnet"
     }
   },

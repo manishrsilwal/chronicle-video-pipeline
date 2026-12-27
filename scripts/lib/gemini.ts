@@ -227,7 +227,7 @@ Cut ${count} Shorts from this long video. Rules on top of the brief:
 3. **Use only facts that are already in the fact sheet above.** Do not add a single new number, date, name or quote. Copy each fact row you rely on into that Short's \`facts\`, with its source.
 4. Every Short uses a **different hook pattern** from the others and from the past episodes.
 5. Pick moments that don't overlap: no two Shorts tell the same beat.
-6. The **last beat ends with one short spoken line pointing to the long video**, in plain words, e.g. "The full story of the Yellow Fleet is on the channel." No "link in bio", no "smash that like button". Its scene is a \`title\` or the strongest image.
+6. The **last beat ends with one short spoken line that says the long video's exact title**, tied to the question just raised, e.g. "Watch: ${long.title.replace(/"/g, '\\"')}." No "link in bio", no "smash that like button". Its scene is a \`title\` or the strongest image.
 7. Reuse the long video's \`assets\` keys and files (same \`file\` paths) where they fit. A new image needs an \`image_queries\` entry; new AI footage needs a \`veo_prompts\` entry in 9:16.
 8. Set \`"longForm": {"slug": "${longSlug}", "title": "${long.title.replace(/"/g, '\\"')}"}\` in every episode, and slugs \`${longSlug}-short-1\` … \`${longSlug}-short-${count}\`.
 

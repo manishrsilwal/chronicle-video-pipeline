@@ -8,9 +8,9 @@
 <div id=storm></div><svg id=ship width=1 height=1><path d="M34 0C26 -10 -10 -11 -30 -3L-40 -11L-38 0L-40 11L-30 3C-10 11 26 10 34 0Z" fill="#ffd9b0" stroke="#0b0e14" stroke-width="2"/></svg>
 <script type=module>
 // route.json, every time a number of seconds or a spoken word ("flew", "flew+0.4"):
-// {title:{text,at}, note, points:[{name,sub,at:[lon,lat],in,side:"right|left|below"}], areas:[{name,at,in}],
+// {title:{text,at,out?}, note (shown from the first leg), points:[{name,sub,at:[lon,lat],in,side:"right|left|below"}], areas:[{name,at,in}],
 //  storm:{name,at:[lon,lat],in}, land:"50m"|"10m", box:[west,south,east,north] (needed with 10m),
-//  legs:[{path:[[lon,lat],…],start,end}] (two points = the shortest way over the globe, more = a smooth curve), camera:[[time,lon,lat,zoom,pitch,bearing],…]}
+//  marker:"dot" (default: the airship), legs:[{path:[[lon,lat],…],start,end}] (two points = the shortest way over the globe, more = a smooth curve), camera:[[time,lon,lat,zoom,pitch,bearing],…]}
 import * as M from './maplibre/maplibre-gl.mjs';
 M.setWorkerUrl(new URL('maplibre/maplibre-gl-worker.mjs',location.href).href);
 const [Rt,words,allowed]=await Promise.all(['route.json','words.json','labels.json'].map(f=>fetch(f).then(x=>x.json()))); window.DUR=words.dur;
@@ -23,7 +23,7 @@ const great=(A,B)=>{const xyz=([x,y])=>[Math.cos(y*r)*Math.cos(x*r),Math.cos(y*r
 const curve=P=>k=>{const n=P.length-1,i=Math.min(n-1,Math.floor(k*n)),u=k*n-i,q=j=>P[Math.max(0,Math.min(n,j))];return [0,1].map(d=>{const [a,b,c,e]=[q(i-1)[d],q(i)[d],q(i+1)[d],q(i+2)[d]];return .5*(2*b+(c-a)*u+(2*a-5*b+4*c-e)*u*u+(3*b-a-3*c+e)*u*u*u)})};
 const legs=Rt.legs.map(l=>({f:l.path.length===2?great(...l.path):curve(l.path),a:T(l.start),b:T(l.end)})); legs.forEach((l,i)=>{if(l.b<=l.a||(i&&l.a<legs[i-1].b-.001))throw new Error('legs must follow each other in time')});
 const pts=Rt.points.map(p=>({...p,t:T(p.in??.2),e:text(p.name)})); for(const p of pts)if(p.sub){const s=document.createElement('small');s.append(text(p.sub).textContent);document.body.lastChild.remove();p.e.append(s)}
-const areas=(Rt.areas??[]).map(a=>({...a,t:T(a.in??.3),e:text(a.name,'a')})), title=Rt.title&&{t:T(Rt.title.at),e:text(Rt.title.text,'t')}, note=text(Rt.note??'ROUTE SIMPLIFIED','n'), cam=Rt.camera.map(k=>[T(k[0]),...k.slice(1)]);
+const areas=(Rt.areas??[]).map(a=>({...a,t:T(a.in??.3),e:text(a.name,'a')})), title=Rt.title&&{t:T(Rt.title.at),o:Rt.title.out!=null?T(Rt.title.out):1e9,e:text(Rt.title.text,'t')}, note=text(Rt.note??'ROUTE SIMPLIFIED','n'), cam=Rt.camera.map(k=>[T(k[0]),...k.slice(1)]);
 // the storm gathers where it was reported; its direction isn't claimed
 const storm=Rt.storm&&{...Rt.storm,t:T(Rt.storm.in),e:text(Rt.storm.name)}, S=document.getElementById('storm'), puffs=storm?Array.from({length:16},(_,i)=>{const e=document.createElement('i'),a=i*2.4,d=26*Math.sqrt(i)*1.9,w=150+(i*37%90);Object.assign(e.style,{width:w+'px',height:w*.66+'px',background:i%3?'#8493a8':'#4a586d',opacity:.42});S.append(e);return [e,Math.cos(a)*d*1.7-w/2,Math.sin(a)*d*.8-w*.33,i]}):[];
 const F=g=>({type:'Feature',properties:{},geometry:g}), line=c=>F({type:'LineString',coordinates:c}), pt=c=>F({type:'Point',coordinates:c});
@@ -40,7 +40,8 @@ const map=new M.Map({container:'m',interactive:false,attributionControl:false,fa
   {id:'route',type:'line',source:'route',layout:{'line-cap':'round','line-join':'round'},paint:{'line-color':'#ffa257','line-width':5}},
   {id:'ends',type:'circle',source:'ends',paint:{'circle-radius':8,'circle-color':'#0b0e14','circle-stroke-color':'#ece6d8','circle-stroke-width':3.5}}]}});
 await Promise.all([document.fonts.load('750 44px A'),document.fonts.load('850 92px A')]); await new Promise(f=>map.once('load',f));
-const ship=document.getElementById('ship'), put=(e,c,dx,dy,tr,o)=>{const p=map.project(c);e.style.left=p.x+dx+'px';e.style.top=p.y+dy+'px';e.style.transform=tr;e.style.opacity=o};
+const ship=document.getElementById('ship'); if(Rt.marker==='dot')ship.innerHTML='<circle r="10" fill="#ffa257" stroke="#0b0e14" stroke-width="3"/>'; // a car or a walk: a dot, not the airship
+const put=(e,c,dx,dy,tr,o)=>{const p=map.project(c);e.style.left=p.x+dx+'px';e.style.top=p.y+dy+'px';e.style.transform=tr;e.style.opacity=o};
 window.render=async t=>{
   let i=0;while(i<cam.length-2&&t>cam[i+1][0])i++;const a=cam[i],b=cam[i+1]??a,k=ease(t,a[0],Math.max(.001,b[0]-a[0])),q=(j,d=0)=>mix(a[j]??d,b[j]??d,k),idle=new Promise(f=>map.once('idle',f));
   map.jumpTo({center:[q(1),q(2)],zoom:q(3),pitch:q(4),bearing:q(5)});
@@ -51,7 +52,7 @@ window.render=async t=>{
   for(const p of areas)put(p.e,p.at,0,0,'translate(-50%,-50%)',.85*ease(t,p.t,.6));
   if(storm){const o=ease(t,storm.t,1);put(S,storm.at,0,0,`scale(${.7+.3*o})`,o);puffs.forEach(([e,x,y,i])=>{e.style.left=x+14*Math.sin(t*.8+i)+'px';e.style.top=y+6*Math.cos(t*.7+i*2)+'px'});put(storm.e,storm.at,0,-24,'translateX(-50%)',ease(t,storm.t+.3,.4))}
   const s=map.project(head),n=map.project(next); ship.style.transform=`translate(${s.x}px,${s.y}px) rotate(${Math.atan2(n.y-s.y,n.x-s.x)/r}deg)`; ship.style.opacity=ease(t,legs[0].a-.3,.3);
-  if(title){const o=ease(t,title.t,.4);title.e.style.opacity=o;title.e.style.transform=`translateY(${14*(1-o)}px)`} note.style.opacity=ease(t,.2,.4);
+  if(title){const o=ease(t,title.t,.4)*(1-ease(t,title.o,.4));title.e.style.opacity=o;title.e.style.transform=`translateY(${14*(1-ease(t,title.t,.4))}px)`} note.style.opacity=ease(t,legs[0].a-.3,.4);
 };
 window.READY=true;
 </script>

@@ -2,7 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import {execFileSync, spawnSync} from 'node:child_process';
 import {fileURLToPath} from 'node:url';
-import {beatWindows} from '../../src/timeline';
+import {LEAD, beatWindows} from '../../src/timeline';
 import type {Beat, CaptionGroup, Episode, Timings, Word} from '../../src/types';
 
 export const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
@@ -111,7 +111,22 @@ export const wavDuration = (p: string) => {
 export const padWav = (p: string, pauses: {at: number; add: number}[]) => {
   const {rate, block, data} = readWav(p);
   const byte = (s: number) => Math.round(s * rate) * block;
-  const cuts = [0, ...pauses.map((x) => byte(x.at)), data.length];
+  // never open a pause inside a word: word times can be a little off, so each cut moves to the quietest 60 ms within 0.45 s of it
+  const level = (from: number, to: number) => {
+    let sum = 0;
+    for (let i = Math.max(0, from); i < Math.min(data.length - 1, to); i += block) sum += data.readInt16LE(i) ** 2;
+    return sum;
+  };
+  const quietest = (s: number) => {
+    let best = s, low = level(byte(s - 0.03), byte(s + 0.03));
+    for (let d = 0.01; d <= 0.45; d += 0.01)
+      for (const x of [s - d, s + d]) {
+        const l = x < 0.03 || byte(x + 0.03) > data.length ? Infinity : level(byte(x - 0.03), byte(x + 0.03));
+        if (l < low * 0.5) (best = x), (low = l);
+      }
+    return best;
+  };
+  const cuts = [0, ...pauses.map((x) => (x.at < 0.05 ? 0 : byte(quietest(x.at)))), data.length];
   const pcm = cuts.slice(1).flatMap((end, i) => [data.subarray(cuts[i], end), Buffer.alloc(pauses[i] ? byte(pauses[i].add) : 0)]);
   fs.writeFileSync(p, wavFromPcm16(Buffer.concat(pcm), rate, block / 2));
 };
@@ -271,8 +286,11 @@ export const captionGroups = (words: Word[], maxChars = 17): CaptionGroup[] => {
   return out;
 };
 
-/** a chapter card is silent (say: ""): the pause between the lines around it, long enough to read the card and let the music breathe */
-export const CHAPTER_PAUSE = 3.4;
+/** a chapter card is silent (say: ""). The pause between the lines around it holds the whole break: the last picture stays and
+ *  fades out (CHAPTER_TAIL), the card, then the next picture is up CHAPTER_LEAD before its first word. The fades are in src/timeline.ts */
+export const CHAPTER_PAUSE = 6;
+const CHAPTER_TAIL = 1.3, CHAPTER_LEAD = 0.9;
+const isChapter = (b?: Beat) => b?.scene.type === 'title' && isSilent(b);
 export const isSilent = (b: {say: string}) => !splitWords(b.say).length;
 /** how long a silent beat lasts: a clip heard with its own sound (`hold`) sets its own length */
 export const pauseOf = (b: Beat) => (b.scene.type === 'broll' && b.scene.hold ? b.scene.hold + 0.5 : CHAPTER_PAUSE);
@@ -323,8 +341,12 @@ export const buildTimings = (ep: Episode, words: Word[], dur: number, estimated:
   words,
   beats: ep.beats.map((_, i) => {
     const ws = words.filter((w) => w.beat === i);
-    if (!ws.length) return {start: +((words.filter((w) => w.beat < i).at(-1)?.b ?? 0) + 0.5 + runTo(ep, i - 1)).toFixed(3), end: words.find((w) => w.beat > i)?.a ?? dur};
-    return {start: ws[0]?.a ?? 0, end: ws[ws.length - 1]?.b ?? 0};
+    const before = words.filter((w) => w.beat < i).at(-1)?.b ?? 0, first = (ws[0] ?? words.find((w) => w.beat > i))?.a ?? dur;
+    const k = Math.min(1, (first - before) / CHAPTER_PAUSE); // a break not opened up yet (an estimate over a real recording) shares out what there is
+    // the picture after a chapter card is up before its first word
+    const start = isChapter(ep.beats[ws.length ? i - 1 : i]) ? first - (CHAPTER_LEAD - LEAD) * k : first;
+    if (!ws.length) return {start: +(before + (isChapter(ep.beats[i]) && i > 0 && !isSilent(ep.beats[i - 1]) ? (CHAPTER_TAIL + LEAD) * k : 0.5) + runTo(ep, i - 1)).toFixed(3), end: +start.toFixed(3)};
+    return {start: +start.toFixed(3), end: ws[ws.length - 1]?.b ?? 0};
   }),
   captions: captionGroups(words),
   estimated,
@@ -336,10 +358,23 @@ const ts = (s: number) => {
   return `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}:${String(sec).padStart(2, '0')},${String(ms % 1000).padStart(3, '0')}`;
 };
 /** phrase-length cues for platform uploads (burned-in captions are shorter), with the words heard in a clip's own sound */
+/** a line spoken as a Title Case title ("Rasputin Didn't Die the Way His Killer Said.") reads in sentence case like every other cue;
+ *  a word stays capitalised if the script capitalises it mid-sentence somewhere else (a name) */
+export const sentenceCase = (words: Word[]): Word[] => {
+  const cap = (w: string) => /^[A-Z]/.test(w);
+  const mid = (i: number) => i > 0 && words[i - 1].beat === words[i].beat && !/[.?!:]["”’]?$/.test(words[i - 1].w);
+  const beats = [...new Set(words.map((w) => w.beat))];
+  const titled = new Set(beats.filter((bt) => {
+    const ws = words.map((w, i) => ({w, i})).filter((x) => x.w.beat === bt && mid(x.i) && x.w.w.replace(/\W/g, '').length > 3);
+    return ws.length >= 3 && ws.filter((x) => cap(x.w.w)).length / ws.length >= 0.75;
+  }));
+  const names = new Set(words.filter((w, i) => !titled.has(w.beat) && mid(i) && cap(w.w)).map((w) => w.w.replace(/\W+$/, '')));
+  return words.map((w, i) => (titled.has(w.beat) && mid(i) && cap(w.w) && !names.has(w.w.replace(/\W+$/, '')) ? {...w, w: w.w[0].toLowerCase() + w.w.slice(1)} : w));
+};
 export const toSrt = (t: Timings, ep?: Episode) => {
   const cues: {a: number; b: number; text: string}[] = [];
   let cur: Word[] = [];
-  t.words.forEach((w, i) => {
+  sentenceCase(t.words).forEach((w, i) => {
     cur.push(w);
     const nx = t.words[i + 1];
     const len = cur.map((x) => x.w).join(' ').length;

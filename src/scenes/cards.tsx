@@ -1,8 +1,10 @@
 import React from 'react';
-import {AbsoluteFill, Img, OffthreadVideo, staticFile, useVideoConfig} from 'remotion';
+import {AbsoluteFill, Audio, Img, OffthreadVideo, staticFile, useVideoConfig} from 'remotion';
 import {C, F} from '../theme';
 import {epFile, eo, io, mix, norm, on, runAt, seg, useBeat} from '../anim';
 import {Scrim} from '../components/chrome';
+import {LEAD} from '../timeline';
+import type {At} from '../types';
 import type {BarsScene, BigText, BrollScene, CountScene, DocScene, DossierScene, NameTag, PhotoScene, QuoteScene, TimelineScene, TitleScene, VersusScene} from '../types';
 
 const Center: React.FC<{children: React.ReactNode; style?: React.CSSProperties}> = ({children, style}) => {
@@ -38,12 +40,15 @@ const useCut = (t: number, d: number) => {
   return episode.look === 'mono' || offset !== undefined || opens ? 1 : on(t, 0, d);
 };
 
+/** a text cued on a spoken word starts LEAD early, as a cut does, so it is readable as the word begins */
+const cue = (at: (q: At | undefined, f: number) => number, q: At | undefined, fallback: number) => at(q, fallback) - (typeof q === 'string' ? LEAD : 0);
+
 /** a few large words over the picture, which darkens as they land */
 const Big: React.FC<{big?: BigText}> = ({big}) => {
   const {t, at, layout, clear} = useBeat();
   if (!big?.text || clear <= 0) return null;
   const short = layout.format === 'short';
-  const t0 = at(big.at, 0.15), k = on(t, t0, 0.35) * clear;
+  const t0 = cue(at, big.at, 0.15), k = on(t, t0, 0.35) * clear;
   if (big.title) {
     const w = short ? 860 : 1500, slow = eo(seg(t, t0, t0 + 1.4)) * clear;
     return (
@@ -72,18 +77,18 @@ const Big: React.FC<{big?: BigText}> = ({big}) => {
   );
 };
 
-/** who this is: name and role, lower left; under the picture when an old film is framed on black */
+/** who this is: name and role, lower left; under the picture when an old film is framed on black. Long videos only: on a Short the caption shows the name (NameCard) */
 const Tag: React.FC<{tag?: NameTag; film?: boolean}> = ({tag, film}) => {
   const {t, at, layout} = useBeat();
   if (!tag || layout.format === 'short') return null;
-  const t0 = at(tag.at, 0.2), k = on(t, t0, 0.4);
+  const t0 = cue(at, tag.at, 0.2), k = on(t, t0, 0.4) * (tag.out === undefined ? 1 : 1 - on(t, cue(at, tag.out, 1e9), 0.3));
   return (
     <>
       {!film && <AbsoluteFill style={{background: 'linear-gradient(transparent 62%, rgba(6,9,14,0.85))', opacity: k}} />}
       <div style={{position: 'absolute', left: film ? FILM.x : 100, top: film ? FILM.y + FILM.h + 24 : 775, display: 'flex', gap: 24, opacity: k}}>
         <div style={{width: 8, background: C.amber, transform: `scaleY(${io(seg(t, t0, t0 + 0.4))})`}} />
         <div style={{transform: `translateX(${-24 * (1 - k)}px)`, fontFamily: F.sans, textShadow: '0 2px 18px rgba(0,0,0,0.8)'}}>
-          <div style={{fontWeight: 850, fontSize: 72, lineHeight: 1, letterSpacing: -1, color: '#fff'}}>{tag.name.toUpperCase()}</div>
+          <div style={{fontWeight: 850, fontSize: 72, lineHeight: 1, letterSpacing: -1, wordSpacing: '0.18em', color: '#fff'}}>{tag.name.toUpperCase()}</div>
           {tag.role && <div style={{fontWeight: 600, fontSize: 32, marginTop: 10, color: C.ink}}>{tag.role}</div>}
         </div>
       </div>
@@ -94,7 +99,22 @@ const Tag: React.FC<{tag?: NameTag; film?: boolean}> = ({tag, film}) => {
 const fmt = (v: number, d = 0) => v.toLocaleString('en-US', {minimumFractionDigits: d, maximumFractionDigits: d});
 
 /* ---------------- big number ---------------- */
-export const Count: React.FC<{scene: CountScene}> = ({scene}) => {
+/** a darkened picture behind a card (count, timeline) */
+const Behind: React.FC<{src?: string; focus?: [number, number]; zoom?: [number, number]; children: React.ReactNode}> = ({src, focus, zoom, children}) =>
+  !src ? <>{children}</> : (
+    <AbsoluteFill>
+      <Photo scene={{type: 'photo', src, mode: 'full', focus, zoom: zoom ?? [1.02, 1.14]}} />
+      <AbsoluteFill style={{background: 'rgba(11,14,20,0.74)'}} />
+      {children}
+    </AbsoluteFill>
+  );
+
+export const Count: React.FC<{scene: CountScene}> = ({scene}) => (
+  <Behind src={scene.src} focus={scene.focus} zoom={scene.zoom}>
+    <CountCard scene={scene} />
+  </Behind>
+);
+const CountCard: React.FC<{scene: CountScene}> = ({scene}) => {
   const {t, dur, layout} = useBeat();
   const k = io(seg(t, 0.15, Math.min(1.6, dur * 0.5)));
   const v = scene.plain ? scene.value : mix(scene.from ?? 0, scene.value, k);
@@ -155,14 +175,18 @@ export const Photo: React.FC<{scene: PhotoScene}> = ({scene}) => {
     );
   }
   const short = layout.format === 'short';
-  const k = on(t, 0, 0.5);
-  const maxW = short ? 640 : 820;
-  const maxH = short && scene.label ? 410 : 520;
-  return (
+  // a print inside a beat cuts in hard like any other picture (its 0.5 s rise left a near-empty frame between two portraits)
+  const k = useCut(t, 0.5) === 1 ? 1 : on(t, 0, 0.5);
+  // a wide print fills about 70% of the frame height so it reads on a phone; a hard picture stays small
+  const maxW = short ? 640 : scene.small ? 820 : scene.tag ? 900 : 1240;
+  const maxH = short && scene.label ? 410 : short || scene.small ? 520 : 760;
+  // a name plate sits lower left: move a wide print to the right so the plate never covers the print or its caption
+  const dx = !short && scene.tag ? 470 : 0;
+  const print = (
     <Center>
       <div
         style={{
-          transform: `translateY(${40 * (1 - k)}px) rotate(${mix(-2.5, -1, k)}deg) scale(${mix(1, 1.04, p)})`,
+          transform: `translateX(${dx}px) translateY(${40 * (1 - k)}px) rotate(${mix(-2.5, -1, k)}deg) scale(${mix(1, 1.04, p)})`,
           opacity: k,
           background: C.paper,
           padding: 12,
@@ -171,9 +195,20 @@ export const Photo: React.FC<{scene: PhotoScene}> = ({scene}) => {
         }}
       >
         <Img src={src} style={{display: 'block', maxWidth: maxW, maxHeight: maxH, objectFit: 'contain', filter: 'contrast(1.04)'}} />
-        {scene.label && <PrintLabel label={scene.label} sub={scene.sub} k={1} />}
+        {/* the caption wraps under the picture; it must not widen the card */}
+        {scene.label && <div style={short ? undefined : {width: 0, minWidth: '100%'}}><PrintLabel label={scene.label} sub={scene.sub} k={1} /></div>}
       </div>
     </Center>
+  );
+  // a print carries its focus words and name plate too (they were silently dropped before)
+  return scene.big || scene.tag ? (
+    <AbsoluteFill>
+      {print}
+      <Big big={scene.big} />
+      <Tag tag={scene.tag} />
+    </AbsoluteFill>
+  ) : (
+    print
   );
 };
 
@@ -273,7 +308,8 @@ export const Quote: React.FC<{scene: QuoteScene}> = ({scene}) => {
       <div style={{fontFamily: F.serif, fontWeight: 700, fontSize: 160, lineHeight: 0.6, color: C.amber, opacity: on(t, 0, 0.3), height: 70}}>“</div>
       <div style={{fontFamily: F.serif, fontStyle: 'italic', fontWeight: 500, fontSize: short ? 54 : 58, lineHeight: 1.22, color: C.ink}}>
         {words.map((w, i) => (
-          <span key={i} style={{opacity: on(t, t0 + i * 0.05, 0.25)}}>
+          // the whole quote is there, dim, from the first frame; each word lights up as it is spoken, so the card is never empty
+          <span key={i} style={{opacity: 0.28 + 0.72 * on(t, t0 + i * 0.05, 0.25)}}>
             {w}{' '}
           </span>
         ))}
@@ -290,11 +326,13 @@ export const Quote: React.FC<{scene: QuoteScene}> = ({scene}) => {
 export const Versus: React.FC<{scene: VersusScene}> = ({scene}) => {
   const {t, at, layout} = useBeat();
   const short = layout.format === 'short';
-  const tr = at(scene.at, 1.2);
-  const cardW = short ? 387 : 520;
-  // shrink the type so the longest line fits the card (Archivo caps ≈ 0.66 em per character)
+  // each card can land on its own spoken word: left.at (default: at once), right.at (default: the scene's at)
+  const tl = scene.left.at === undefined ? undefined : cue(at, scene.left.at, 0);
+  const tr = cue(at, scene.right.at ?? scene.at, 1.2);
+  const cardW = short ? 387 : 600;
+  // shrink the type so the longest line fits the card (Archivo caps ≈ 0.66 em per character); a wide card's short lines read at a glance
   const longest = Math.max(...[...scene.left.lines, ...scene.right.lines].map((l) => l.length), 1);
-  const size = Math.min(46, ((cardW - 48) / longest) / 0.66);
+  const size = Math.min(short ? 46 : 66, ((cardW - 48) / longest) / 0.66);
   const card = (c: VersusScene['left'], col: string, k: number) => (
     <div style={{opacity: k, transform: `translateY(${30 * (1 - k)}px)`, width: cardW, minHeight: short ? 210 : 240, border: `3px solid ${col}`, background: 'rgba(11,14,20,0.86)', padding: '22px 24px', boxSizing: 'border-box', display: 'flex', flexDirection: 'column', justifyContent: 'space-between'}}>
       <div style={{fontFamily: F.sans, fontWeight: 800, fontSize: size, lineHeight: 1.08, color: C.ink, whiteSpace: 'nowrap'}}>
@@ -305,19 +343,41 @@ export const Versus: React.FC<{scene: VersusScene}> = ({scene}) => {
       {c.foot && <div style={{fontFamily: F.mono, fontWeight: 600, fontSize: short ? 32 : 21, color: col, marginTop: 14}}>{c.foot.toUpperCase()}</div>}
     </div>
   );
-  return (
+  // over a picture the first card is in by 0.3 s: an opening frame must never be a lone card on black
+  const k0 = tl !== undefined ? on(t, Math.max(0, tl), 0.45) : scene.src ? on(t, 0, 0.3) : on(t, 0.2, 0.45);
+  const cards = (
     <Center>
       {scene.title && <div style={{fontFamily: F.mono, fontWeight: 600, fontSize: short ? 38 : 26, color: C.grey, marginBottom: 26, opacity: on(t, 0.1)}}>{scene.title.toUpperCase()}</div>}
       <div style={{display: 'flex', gap: short ? 26 : 60}}>
-        {card(scene.left, C.amber, on(t, 0.2, 0.45))}
+        {card(scene.left, C.amber, k0)}
         {card(scene.right, '#8E99A8', on(t, tr, 0.45))}
       </div>
     </Center>
   );
+  if (!scene.src) return cards;
+  return (
+    <AbsoluteFill>
+      <Photo scene={{type: 'photo', src: scene.src, mode: 'full', focus: scene.focus, zoom: scene.zoom ?? [1.02, 1.18]}} />
+      <AbsoluteFill style={{background: 'linear-gradient(180deg, rgba(11,14,20,0.25) 0%, rgba(11,14,20,0.55) 45%, rgba(11,14,20,0.75) 100%)'}} />
+      {/* the cards sit low so the face stays seen; on a Short just above the captions, clear of the app's text below */}
+      <AbsoluteFill style={{justifyContent: 'flex-end', alignItems: 'center', paddingBottom: short ? 790 : 64}}>
+        {scene.title && <div style={{fontFamily: F.mono, fontWeight: 600, fontSize: short ? 38 : 26, color: C.ink, marginBottom: 26, opacity: on(t, 0.1)}}>{scene.title.toUpperCase()}</div>}
+        <div style={{display: 'flex', gap: short ? 26 : 60}}>
+          {card(scene.left, C.amber, k0)}
+          {card(scene.right, '#8E99A8', on(t, tr, 0.45))}
+        </div>
+      </AbsoluteFill>
+    </AbsoluteFill>
+  );
 };
 
 /* ---------------- timeline: years drawn in ink ---------------- */
-export const Timeline: React.FC<{scene: TimelineScene}> = ({scene}) => {
+export const Timeline: React.FC<{scene: TimelineScene}> = ({scene}) => (
+  <Behind src={scene.src} focus={scene.focus} zoom={scene.zoom}>
+    <TimelineCard scene={scene} />
+  </Behind>
+);
+const TimelineCard: React.FC<{scene: TimelineScene}> = ({scene}) => {
   const {t, dur, at, layout} = useBeat();
   const short = layout.format === 'short';
   const n = scene.items.length;
@@ -345,9 +405,9 @@ export const Timeline: React.FC<{scene: TimelineScene}> = ({scene}) => {
           ) : (
             <React.Fragment key={i}>
               <div style={{...dot, left: pos(i), top: 122}} />
-              <div style={{position: 'absolute', left: pos(i), top: 160, transform: `translateX(-50%) translateY(${-10 * (1 - q)}px)`, textAlign: 'center', opacity: q * (cur ? 1 : 0.6), width: 280}}>
-                <div style={{fontFamily: F.sans, fontWeight: 900, fontSize: 48, color: C.amber}}>{it.year}</div>
-                <div style={{fontFamily: F.mono, fontWeight: 600, fontSize: 22, color: C.ink, marginTop: 4}}>{it.label.toUpperCase()}</div>
+              <div style={{position: 'absolute', left: pos(i), top: 160, transform: `translateX(-50%) translateY(${-10 * (1 - q)}px)`, textAlign: 'center', opacity: q * (cur ? 1 : 0.7), width: 380}}>
+                <div style={{fontFamily: F.sans, fontWeight: 900, fontSize: 56, color: C.amber, whiteSpace: 'nowrap'}}>{it.year}</div>
+                <div style={{fontFamily: F.mono, fontWeight: 600, fontSize: 34, lineHeight: 1.15, color: C.ink, marginTop: 6}}>{it.label.toUpperCase()}</div>
               </div>
             </React.Fragment>
           );
@@ -366,9 +426,10 @@ const FILM = {x: 395, y: 48, w: 1130, h: 850};
 
 /* ---------------- b-roll clip (Veo / archive film). AI clips carry a small label. ---------------- */
 export const Broll: React.FC<{scene: BrollScene; aiTag: string; reconTag: string}> = ({scene, aiTag, reconTag}) => {
-  const {t, layout, episode, offset} = useBeat();
+  const {t, dur, layout, episode, offset} = useBeat();
   const {fps} = useVideoConfig();
   const recon = !!episode.assets?.[scene.src]?.recon;
+  const mark = recon && !episode.assets?.[scene.src]?.recon?.print; // a real photo on the table is not a reconstruction
   const isAi = scene.ai ?? episode.assets?.[scene.src]?.ai ?? false;
   // a reconstruction is drawn per format and timed to this beat (scripts/lib/recon.ts)
   const src = recon ? staticFile(`ep/video/recon-${scene.src}-${layout.format}.mp4`) : epFile(episode, scene.src);
@@ -382,7 +443,7 @@ export const Broll: React.FC<{scene: BrollScene; aiTag: string; reconTag: string
       volume={(f) => (scene.hold ? Math.min(1, f / (0.25 * fps), Math.max(0, (scene.hold * fps - f) / (0.4 * fps))) : 0)}
       // a reconstruction runs on the beat's clock, so cutting away and back doesn't restart it
       startFrom={Math.round(((scene.start ?? 0) + (recon ? offset ?? 0 : 0)) * fps)}
-      style={{width: '100%', height: '100%', objectFit: 'cover', filter: !muted ? undefined : recon ? 'url(#one-accent)' : film ? 'saturate(0.3) brightness(0.72) contrast(1.2)' : mono(scene.color)}}
+      style={{width: '100%', height: '100%', objectFit: 'cover', filter: !muted || (recon && episode.assets?.[scene.src]?.recon?.red) ? undefined : recon ? 'url(#one-accent)' : film ? 'saturate(0.3) brightness(0.72) contrast(1.2)' : mono(scene.color)}}
     />
   );
   return (
@@ -395,14 +456,18 @@ export const Broll: React.FC<{scene: BrollScene; aiTag: string; reconTag: string
           </filter>
         </svg>
       )}
+      {/* a 3D clip's own quiet sound (assets.<key>.sound): on the clip's clock, eased at the cuts */}
+      {recon && episode.assets?.[scene.src]?.sound && (
+        <Audio src={staticFile(`ep/${episode.assets[scene.src].sound}`)} startFrom={Math.round((offset ?? 0) * fps)} volume={(f) => Math.max(0, Math.min(1, (f + 1) / (0.12 * fps), (dur * fps - f) / (0.12 * fps)))} />
+      )}
       {film ? <div style={{position: 'absolute', left: FILM.x, top: FILM.y, width: FILM.w, height: FILM.h, overflow: 'hidden'}}>{video}</div> : video}
       {!recon && !muted && <AbsoluteFill style={{background: 'rgba(11,14,20,0.22)'}} />}
       {!muted && !film && <Scrim layout={layout} a={recon ? 0.3 : 0.9} />}
       <Big big={scene.big} />
       <Tag tag={scene.tag} film={film} />
-      {(isAi || recon) && (
+      {(isAi || mark) && (
         <div style={layout.format === 'short' ? {...SOURCE, top: 1330, opacity: 0.8} : {position: 'absolute', right: 60, top: 140, fontFamily: F.mono, fontWeight: 500, fontSize: 18, color: 'rgba(236,230,216,0.75)', background: 'rgba(10,12,17,0.6)', padding: '3px 8px'}}>
-          {recon ? reconTag : aiTag}
+          {mark ? reconTag : aiTag}
         </div>
       )}
       {scene.label && <PrintLabel label={scene.label} k={muted ? 1 : on(t, 0.4)} floating inset={film ? {x: FILM.x + 18, y: 1080 - FILM.y - FILM.h + 18} : undefined} />}

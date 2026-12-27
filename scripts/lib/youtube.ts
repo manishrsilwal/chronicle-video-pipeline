@@ -145,19 +145,25 @@ export const addCaptions = async (videoId: string, srtFile: string, language = '
   await yt('POST', 'https://www.googleapis.com/upload/youtube/v3/captions?uploadType=multipart&part=snippet', body, {'Content-Type': `multipart/related; boundary=${boundary}`});
 };
 
-export const updateDescription = async (videoId: string, title: string, description: string, categoryId = '27') =>
-  yt('PUT', 'https://www.googleapis.com/youtube/v3/videos?part=snippet', {id: videoId, snippet: {title: title.slice(0, 100), description: description.slice(0, 4900), categoryId}});
+export const updateDescription = async (videoId: string, title: string, description: string, categoryId = '27', tags?: string[]) => {
+  // a snippet update clears every field it doesn't send (tags, languages): start from the live snippet
+  const cur = (await yt('GET', `https://www.googleapis.com/youtube/v3/videos?part=snippet&id=${videoId}`)).items?.[0]?.snippet ?? {};
+  const {tags: oldTags, defaultLanguage, defaultAudioLanguage} = cur;
+  return yt('PUT', 'https://www.googleapis.com/youtube/v3/videos?part=snippet', {id: videoId, snippet: {title: title.slice(0, 100), description: description.slice(0, 4900), categoryId, tags: (tags ?? oldTags)?.slice(0, 15), defaultLanguage, defaultAudioLanguage}});
+};
 
-const setStatus = async (videoId: string, status: Record<string, unknown>) => {
+const setStatus = async (videoId: string, status: Record<string, unknown>, synthetic = false) => {
   // the update resets every status field it doesn't name: keep embedding, like counts and the synthetic-media declaration as uploaded
   const cur = await yt('GET', `https://www.googleapis.com/youtube/v3/videos?part=status&id=${videoId}`);
   const {containsSyntheticMedia = false, embeddable = true, publicStatsViewable = true} = cur.items?.[0]?.status ?? {};
-  return yt('PUT', 'https://www.googleapis.com/youtube/v3/videos?part=status', {id: videoId, status: {...status, selfDeclaredMadeForKids: false, containsSyntheticMedia, embeddable, publicStatsViewable}});
+  return yt('PUT', 'https://www.googleapis.com/youtube/v3/videos?part=status', {id: videoId, status: {...status, selfDeclaredMadeForKids: false, containsSyntheticMedia: synthetic || containsSyntheticMedia, embeddable, publicStatsViewable}});
 };
 /** make public now, or schedule (publishAt needs the video to stay private until then) */
-export const publish = (videoId: string, at?: string) => setStatus(videoId, at ? {privacyStatus: 'private', publishAt: new Date(at).toISOString()} : {privacyStatus: 'public'});
+export const publish = (videoId: string, at?: string, synthetic?: boolean) => setStatus(videoId, at ? {privacyStatus: 'private', publishAt: new Date(at).toISOString()} : {privacyStatus: 'public'}, synthetic); // synthetic: YouTube doesn't always report the declaration back
 /** private with no publish time: a replaced upload must not go public next to the new one */
 export const unschedule = (videoId: string) => setStatus(videoId, {privacyStatus: 'private'});
+// shortcut: one request, so at most 50 ids; page it when the channel has more
+export const statsOf = async (ids: string[]) => (await yt('GET', `https://www.googleapis.com/youtube/v3/videos?part=statistics,snippet,contentDetails,status&id=${ids.slice(0, 50).join(',')}`)).items ?? [];
 export const statusOf = async (videoId: string) => (await yt('GET', `https://www.googleapis.com/youtube/v3/videos?part=status,snippet,contentDetails&id=${videoId}`)).items?.[0];
 
 /** custom thumbnails need a verified channel (phone check in YouTube Studio) */

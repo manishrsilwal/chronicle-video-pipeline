@@ -5,14 +5,16 @@ const lon = z.number().min(-180).max(180);
 const lat = z.number().min(-85).max(85);
 
 const big = z.object({text: z.string(), small: z.string().optional(), at, accent: z.boolean().optional(), up: z.boolean().optional(), title: z.boolean().optional(), over: z.string().optional()}).optional();
-const tag = z.object({name: z.string(), role: z.string().optional(), at}).optional();
+const tag = z.object({name: z.string(), role: z.string().optional(), at, out: at}).optional();
 const frac = z.number().min(0).max(1);
-const count = z.object({type: z.literal('count'), value: z.number(), from: z.number().optional(), prefix: z.string().optional(), suffix: z.string().optional(), label: z.string(), sub: z.string().optional(), decimals: z.number().optional(), plain: z.boolean().optional()});
-const photo = z.object({type: z.literal('photo'), src: z.string(), mode: z.enum(['full', 'print']).optional(), focus: z.tuple([z.number(), z.number()]).optional(), zoom: z.tuple([z.number(), z.number()]).optional(), label: z.string().optional(), sub: z.string().optional(), big, ring: z.tuple([frac, frac, frac, frac]).optional(), color: z.boolean().optional(), tag});
-const broll = z.object({type: z.literal('broll'), src: z.string(), ai: z.boolean().optional(), start: z.number().optional(), label: z.string().optional(), hold: z.number().min(2).max(20).optional(), heard: z.array(z.object({from: z.number(), to: z.number(), text: z.string()})).optional(), big, film: z.boolean().optional(), color: z.boolean().optional(), tag});
+const count = z.object({type: z.literal('count'), value: z.number(), from: z.number().optional(), prefix: z.string().optional(), suffix: z.string().optional(), label: z.string(), sub: z.string().optional(), decimals: z.number().optional(), plain: z.boolean().optional(), src: z.string().optional(), focus: z.tuple([z.number(), z.number()]).optional(), zoom: z.tuple([z.number(), z.number()]).optional()});
+const photo = z.object({type: z.literal('photo'), src: z.string(), mode: z.enum(['full', 'print']).optional(), focus: z.tuple([z.number(), z.number()]).optional(), zoom: z.tuple([z.number(), z.number()]).optional(), label: z.string().optional(), sub: z.string().optional(), big, ring: z.tuple([frac, frac, frac, frac]).optional(), color: z.boolean().optional(), small: z.boolean().optional(), tag});
+const broll = z.object({type: z.literal('broll'), src: z.string(), ai: z.boolean().optional(), start: z.number().optional(), label: z.string().optional(), hold: z.number().min(2).max(20).optional(), scored: z.boolean().optional(), heard: z.array(z.object({from: z.number(), to: z.number(), text: z.string()})).optional(), big, film: z.boolean().optional(), color: z.boolean().optional(), tag});
 const doc = z.object({type: z.literal('doc'), src: z.string(), label: z.string().optional()});
+const quote = z.object({type: z.literal('quote'), text: z.string(), who: z.string(), when: z.string().optional(), at});
+const versus = z.object({type: z.literal('versus'), title: z.string().optional(), src: z.string().optional(), focus: z.tuple([z.number(), z.number()]).optional(), zoom: z.tuple([z.number(), z.number()]).optional(), left: z.object({lines: z.array(z.string()), foot: z.string().optional(), at}), right: z.object({lines: z.array(z.string()), foot: z.string().optional(), at}), at});
 /** pictures a beat cuts to; a clip with its own sound (hold) is a beat of its own */
-const shot = z.discriminatedUnion('type', [count, photo, broll, doc]).refine((s) => !(s.type === 'broll' && (s.hold || s.heard)), 'a shot plays silently under the narrator: "hold" and "heard" belong to a beat of their own');
+const shot = z.discriminatedUnion('type', [count, photo, broll, doc, quote, versus]).refine((s) => !(s.type === 'broll' && (s.hold || s.heard)), 'a shot plays silently under the narrator: "hold" and "heard" belong to a beat of their own');
 
 const scene = z.discriminatedUnion('type', [
   z.object({
@@ -30,9 +32,9 @@ const scene = z.discriminatedUnion('type', [
   photo,
   z.object({type: z.literal('dossier'), src: z.string(), name: z.string(), years: z.string().optional(), facts: z.array(z.string()).optional()}),
   z.object({type: z.literal('bars'), title: z.string().optional(), items: z.array(z.object({label: z.string(), value: z.number(), note: z.string().optional(), at, dim: z.boolean().optional()})).min(1), max: z.number().optional()}),
-  z.object({type: z.literal('quote'), text: z.string(), who: z.string(), when: z.string().optional(), at}),
-  z.object({type: z.literal('versus'), title: z.string().optional(), left: z.object({lines: z.array(z.string()), foot: z.string().optional()}), right: z.object({lines: z.array(z.string()), foot: z.string().optional()}), at}),
-  z.object({type: z.literal('timeline'), items: z.array(z.object({year: z.string(), label: z.string(), at})).min(1)}),
+  quote,
+  versus,
+  z.object({type: z.literal('timeline'), items: z.array(z.object({year: z.string(), label: z.string(), at})).min(1), src: z.string().optional(), focus: z.tuple([z.number(), z.number()]).optional(), zoom: z.tuple([z.number(), z.number()]).optional()}),
   broll,
   doc,
   z.object({type: z.literal('title'), kicker: z.string().optional(), title: z.string()}),
@@ -42,6 +44,7 @@ export const EpisodeSchema = z.object({
   slug: z.string().regex(/^_?[a-z0-9-]+$/), // a leading _ marks a test episode, skipped by the past-episodes log
   title: z.string().max(100),
   hook: z.string().optional(),
+  caption: z.string().optional(), // social caption (hook sentence + one question), used instead of title + summary
   music: z.string().nullable().optional(),
   musicDb: z.number().min(-12).max(8).optional(),
   look: z.literal('mono').optional(),
@@ -68,12 +71,15 @@ export const EpisodeSchema = z.object({
     .record(
       z.string(),
       z
-        .object({file: z.string().optional(), commons: z.string().optional(), credit: z.string().optional(), license: z.string().optional(), url: z.string().optional(), ai: z.boolean().optional(), recon: z.object({labels: z.array(z.string())}).optional(), page: z.object({url: z.string(), quote: z.string(), saved: z.string().optional(), w: z.number().optional(), h: z.number().optional(), boxes: z.array(z.array(z.number()).length(4)).optional()}).optional()})
+        .object({file: z.string().optional(), commons: z.string().optional(), credit: z.string().optional(), license: z.string().optional(), url: z.string().optional(), ai: z.boolean().optional(), sound: z.string().optional(), recon: z.object({labels: z.array(z.string()), print: z.boolean().optional(), red: z.boolean().optional()}).optional(), page: z.object({url: z.string(), quote: z.string(), saved: z.string().optional(), w: z.number().optional(), h: z.number().optional(), boxes: z.array(z.array(z.number()).length(4)).optional()}).optional()})
         .refine((a) => a.file || a.recon || a.page, 'an asset needs "file" (or "recon" for a code-drawn reconstruction, or "page" for a web page)'),
     )
     .optional(),
   tags: z.array(z.string()).optional(),
   formats: z.array(z.enum(['short', 'wide'])).min(1).optional(),
   longForm: z.object({slug: z.string(), title: z.string().optional(), url: z.string().optional()}).optional(),
+  next: z.object({slug: z.string(), title: z.string(), img: z.string().optional()}).optional(),
   thumbnail: z.object({text: z.string().optional(), kicker: z.string().optional(), src: z.string().optional()}).optional(),
+  synthetic: z.boolean().optional(),
+  soundCredit: z.string().optional(),
 });

@@ -51,7 +51,10 @@ import {
 import {EpisodeSchema} from './lib/schema';
 import {assetFiles, cmdRecon} from './lib/recon';
 import {capturePage, govPage} from './lib/page';
-import {HOLD, MAX_SHOWS, repeats, slowSpots} from './lib/pace';
+import {HOLD, MAX_SHOWS, READ, flashes, repeats, slides, slowSpots, toolsUsed} from './lib/pace';
+const words = (x: string) => x.toLowerCase().replace(/\([^)]*\)/g, ' ').replace(/[^a-z0-9]+/g, ' ').trim();
+/** the spoken line contains the long video's title (a bracketed part like "(Tanker War, 1987)" may be left out) */
+const saysTitle = (line: string, title?: string) => !!title && words(line).includes(words(title));
 import {beatFrames, beatWindows, scenesOf, shotWindows} from '../src/timeline';
 import {makeAt, runAt} from '../src/anim';
 import {openerProblem} from '../src/labels';
@@ -234,10 +237,11 @@ const cmdPublish = async () => {
       continue;
     }
     const y = readJson<{videoId: string; url: string; status: string}>(f);
-    await yt.publish(y.videoId, at);
+    await yt.publish(y.videoId, at, readEpisode(s).synthetic);
     writeJson(f, {...y, status: at ? `scheduled ${at}` : 'public'});
     log(`${s}: ${at ? `scheduled for ${at}` : 'public'} ${y.url}`);
   }
+  if (!at) await cmdShowcase();
   // Facebook, Instagram and TikTok follow YouTube (long videos: Facebook only)
   if (flags.has('--no-social')) return;
   if (at) return warn(`Instagram/Facebook/TikTok can't be scheduled from here: run \`bun run social -- ${slugs.join(' ')}\` at ${at}`);
@@ -249,11 +253,26 @@ const cmdPublish = async () => {
 
 /** npm run social -- <slug> [more slugs] [--only instagram,facebook,tiktok] [--force] */
 const cmdSocial = async () => {
-  if (!args.length) throw new Error('usage: bun run social -- <slug> [--only instagram,tiktok] [--force]');
+  if (!args.length) throw new Error('usage: bun run social -- <slug> [--only instagram,tiktok] [--force] | --prepare (upload to Instagram early, publish nothing)');
   const social = await import('./lib/social');
+  if (flags.has('--prepare')) {
+    for (const s of args) await social.prepareInstagram(s);
+    return;
+  }
   const only = flagVal('--only')?.split(',').map((x) => x.trim()) as import('./lib/social').Platform[] | undefined;
-  for (const s of args.filter((a) => a !== flagVal('--only'))) await social.postAll(s, {only, force: flags.has('--force')});
+  for (const s of args.filter((a) => a !== flagVal('--only'))) {
+    let failed = await social.postAll(s, {only, force: flags.has('--force')});
+    // a dropped connection is common here; only TikTok is tried again, because a second draft is harmless and a second public post is not
+    for (let n = 0; n < 3 && failed.some((f) => f.startsWith('tiktok:')); n++) {
+      await new Promise((r) => setTimeout(r, 60_000));
+      failed = await social.postAll(s, {only: ['tiktok']});
+    }
+  }
+  await cmdShowcase(); // a scheduled video is public by the time it is posted
 };
+
+/** npm run showcase   list the public long videos in the public repo's README (runs by itself after publish and social) */
+const cmdShowcase = async () => (await import('./lib/showcase')).updateShowcase();
 
 const cmdSocialAuth = async () => (await import('./lib/social')).authorize(args[0] ?? 'status');
 
@@ -293,7 +312,7 @@ const writeShorts = async (longSlug: string, shorts: import('./lib/gemini').Gemi
     }
     writeJson(P(slug, 'episode.json'), ep);
     const last = ep.beats[ep.beats.length - 1]?.say ?? '';
-    if (!/channel|full story|long video|watch/i.test(last)) warn(`${slug}: the last line doesn't point to the long video`);
+    if (!saysTitle(last, ep.longForm?.title)) warn(`${slug}: the last line doesn't say the long video's exact title`);
     written.push(slug);
   }
   log(`${written.length} Short(s) written. For each: verify FACTS.md, then npm run all -- <slug>`);
@@ -402,6 +421,15 @@ const cmdAlign = async () => {
   const ep = readEpisode(slug);
   const wav = P(slug, 'narration.wav');
   const timingsPath = P(slug, 'timings.json');
+  // --pauses: the words are timed already; only widen the silences at the chapter cards (no transcription, no new voice)
+  if (flags.has('--pauses')) {
+    const old = readJson<Timings>(timingsPath);
+    if (old.estimated) throw new Error('--pauses needs real word times: run align first');
+    const open = openPauses(ep, old.words, wavDuration(wav), silences(wav));
+    if (open.pauses.length) padWav(wav, open.pauses);
+    writeJson(timingsPath, buildTimings(ep, open.words, open.dur, false));
+    return log(`${open.pauses.length} chapter break(s) widened by ${open.pauses.reduce((n, p) => n + p.add, 0).toFixed(1)} s in all`);
+  }
   const estimate = flags.has('--estimate') || process.env.CHRONICLE_ALIGN_ESTIMATE === '1' || !fs.existsSync(wav);
   if (estimate) {
     const dur = fs.existsSync(wav) ? wavDuration(wav) : (wordCount(ep) / wpmOf(ep)) * 60;
@@ -453,6 +481,9 @@ const cmdAlign = async () => {
   if (open.pauses.length) padWav(wav, open.pauses), log(`${open.pauses.length} chapter break(s) opened up in narration.wav`);
   writeJson(timingsPath, buildTimings(ep, open.words, open.dur, false));
   log(`timings.json written: ${words.length} words, ${Math.round((matched / words.length) * 100)}% matched the recording exactly`);
+  // the TTS sometimes reads the last line twice; alignment maps the first reading and the repeat plays under the end card
+  const extra = rec.filter((r) => r.a > words[words.length - 1].b + 0.3);
+  if (extra.length >= 4) warn(`the recording goes on after the script ends (${extra.length} words: "${extra.map((r) => r.text.trim()).join(' ').slice(0, 120)}"). Probably a line read twice: cut narration.raw.wav before the repeat, rebuild with normalizeVoice, then align again`);
   if (matched / words.length < 0.8) warn('low match rate: the recording may not follow the script (re-voice, or fix the script to match what was said)');
 };
 
@@ -488,8 +519,8 @@ const cmdCheck = (slugArg?: string) => {
     if (s.type === 'quote') refs.push(s.at);
     if (s.type === 'bars') refs.push(...s.items.map((x) => x.at));
     if (s.type === 'timeline') refs.push(...s.items.map((x) => x.at));
+    for (const {scene: v} of scenesOf(b)) if (v.type === 'versus') refs.push(v.at, v.left.at, v.right.at);
     if (s.type === 'versus') {
-      refs.push(s.at);
       [...s.left.lines, ...s.right.lines].forEach((l) => l.length > 14 && warn(`beat ${i + 1}: versus line "${l}" is long; it will be set smaller`));
     }
     if (s.type === 'map') refs.push(...(s.lines ?? []).map((l) => l.at));
@@ -527,7 +558,7 @@ const cmdCheck = (slugArg?: string) => {
       if (s.type === 'broll' && s.hold) {
         const info = spawnSync('npx', ['remotion', 'ffmpeg', '-hide_banner', '-i', P(slug, a?.file ?? src)], {cwd: ROOT, encoding: 'utf8'}).stderr ?? '';
         const [h, m, sec] = (info.match(/Duration: (\d+):(\d+):([\d.]+)/) ?? []).slice(1).map(Number);
-        if (!/Stream .*Audio:/.test(info)) err(`beat ${i + 1} (${b.id}): "hold" plays the clip's own sound, but ${src} has none`);
+        if (!ep.assets?.[src]?.sound && !/Stream .*Audio:/.test(info)) err(`beat ${i + 1} (${b.id}): "hold" plays the clip's own sound, but ${src} has none`);
         else if (h * 3600 + m * 60 + sec < (s.start ?? 0) + s.hold) err(`beat ${i + 1} (${b.id}): ${src} is shorter than start + hold`);
       }
       if (a?.recon && s.type !== 'broll') err(`beat ${i + 1}: reconstruction "${src}" can only be played by a broll scene`);
@@ -539,12 +570,14 @@ const cmdCheck = (slugArg?: string) => {
   if (ep.thumbnail?.src && !fs.existsSync(P(slug, ep.assets?.[ep.thumbnail.src]?.file ?? ep.thumbnail.src))) err(`thumbnail: photo "${ep.thumbnail.src}" not found`);
   if ((ep.thumbnail?.text?.split(/\s+/).length ?? 0) > 6) warn(`thumbnail text "${ep.thumbnail!.text}" is long; keep it to ≤ 5 words`);
   if (fm.includes('wide') && !ep.thumbnail?.text) warn('no thumbnail.text: the thumbnail uses the title');
-  if (ep.longForm && !/channel|full story|long video|watch/i.test(ep.beats[ep.beats.length - 1]?.say ?? '')) warn('this Short links to a long video but its last line does not point to it');
+  if (ep.longForm && !saysTitle(ep.beats[ep.beats.length - 1]?.say ?? '', ep.longForm.title)) warn(`this Short's last line doesn't say the long video's exact title ("${ep.longForm.title ?? ep.longForm.slug}")`);
   if (fm.includes('wide') && n > 600 && !ep.beats.some((b) => b.scene.type === 'title')) warn('long video without title beats: no chapters in the description');
   if (fs.existsSync(P(slug, 'FACTS.md'))) {
     const rows = fs.readFileSync(P(slug, 'FACTS.md'), 'utf8').split('\n').filter((l) => /^\|/.test(l) && !/^\|\s*-|Claim/.test(l));
     const auto = rows.filter((l) => /auto-confirmed/i.test(l)).length;
     const open = rows.filter((l) => !/verified|auto-confirmed/i.test(l) || /unverified|to verify|unconfirmed|contradicted/i.test(l)).length;
+    // a line known to differ from its source was once voiced anyway, and a viewer caught it
+    for (const l of rows.filter((l) => /\bsimplified:/i.test(l))) err(`FACTS.md: the script says this differently from the source, reword it: ${l.slice(2, 120)}…`);
     if (open) warn(`FACTS.md: ${open} of ${rows.length} claims not verified`);
     else if (auto) log(`FACTS.md: ${auto} claims confirmed automatically (spot-check a few)`);
   } else warn('no FACTS.md');
@@ -560,6 +593,9 @@ const cmdCheck = (slugArg?: string) => {
     if (fm.includes('wide') && t.beats.length === ep.beats.length)
       for (const s of slowSpots(ep, t)) warn(`opening: ${(s.to - s.from).toFixed(1)} s with nothing new to look at from ${s.from.toFixed(1)} s (beat "${s.beat}"); in the first minute aim for 6, at most ${HOLD}: add a shot, focus text or a cue`);
     if (t.beats.length === ep.beats.length)
+      for (const f of flashes(ep, t)) warn(`beat "${f.beat}": "${f.text}" is on screen only ${f.secs.toFixed(1)} s before the next shot (needs ${READ}): cue it earlier or move the next shot's cue later`);
+    if (t.beats.length === ep.beats.length) for (const e of slides(ep, t, fm.includes('wide'))) err(e);
+    if (fm.includes('wide') && t.dur > 180) { const u = toolsUsed(ep, ROOT, slug); if (u.depth < 2) warn(`photo depth on ${u.depth} photo(s): use tools/photo-depth on 2–3 strong photos (clip file video/depth-<name>.mp4)`); if (!u.map) warn('no globe route map: use tools/route-map for the journey in the story (README there)'); }
       for (const r of repeats(ep, t)) warn(`repeated picture: "${r.src}" is shown ${r.shows}× (${r.beats.join(', ')})${r.sameMoment.length ? `, the same moment again in ${r.sameMoment.join(', ')}` : ''}; aim for ${MAX_SHOWS} at most: use another picture or a diagram`);
   }
   bad ? warn(`${bad} problem(s)`) : log('check passed');
@@ -570,7 +606,7 @@ const cmdCheck = (slugArg?: string) => {
 const syncPublic = (slug: string) => {
   const dst = path.join(ROOT, 'public/ep');
   fs.rmSync(dst, {recursive: true, force: true});
-  fs.cpSync(epDir(slug), dst, {recursive: true, filter: (s) => !s.includes(`${path.sep}out`) && !/\.raw\.wav$/.test(s)});
+  fs.cpSync(epDir(slug), dst, {recursive: true, filter: (s) => !s.includes(`${path.sep}out`) && !/\.raw\.wav$|\/recon\/lib$/.test(s)});
 };
 
 const propsFor = (slug: string, format: Format): EpisodeProps => {
@@ -736,12 +772,30 @@ const chapters = (ep: Episode, t: Timings) => {
   const ok = list.filter((c, i) => i === 0 || c.at - list[i - 1].at >= 10);
   return ok.length >= 3 ? ['CHAPTERS', ...ok.map((c) => `${mmss(c.at)} ${c.name}`), ''] : [];
 };
+/** Commons links by page number: the same page in 45 characters, where a file name can take 200. Offline, the long links stay */
+const shortLinks = async (text: string) => {
+  const urls = [...new Set(text.match(/https:\/\/commons\.wikimedia\.org\/wiki\/File:\S+/g) ?? [])], title = (u: string) => decodeURIComponent(u.split('/wiki/')[1]).replace(/_/g, ' ');
+  for (let i = 0; i < urls.length; i += 40) {
+    const q = new URLSearchParams({action: 'query', format: 'json', formatversion: '2', titles: urls.slice(i, i + 40).map(title).join('|')});
+    const pages: {title: string; pageid?: number}[] = await fetch('https://commons.wikimedia.org/w/api.php', {method: 'POST', body: q}).then((r) => r.json()).then((r: any) => r.query.pages).catch(() => []);
+    for (const u of urls.slice(i, i + 40)) { const id = pages.find((x) => x.title === title(u))?.pageid; if (id) text = text.replaceAll(new RegExp(u.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '(?=\\s|$)', 'g'), `https://commons.wikimedia.org/?curid=${id}`); }
+  }
+  return text;
+};
 const description = async (slug: string) => {
   const ep = readEpisode(slug);
   const tp = P(slug, 'timings.json');
   const t = fs.existsSync(tp) ? readJson<Timings>(tp) : null;
-  const credits = Object.values(ep.assets ?? {}).filter((a) => !a.ai && (a.credit || a.license));
+  // only what this cut shows or plays (an asset named nowhere in the script is a leftover), one line per author and licence
+  const {assets = {}, ...script} = ep, named = new Set(JSON.stringify(script).match(/"(?:[^"\\]|\\.)*"/g)?.map((x) => JSON.parse(x) as string));
+  const files = Object.entries(assets).filter(([k, a]) => named.has(k) || (a.file && named.has(a.file)));
+  const credits = new Map<string, Set<string>>();
+  for (const [, a] of files) if (!a.ai && (a.credit || a.license)) {
+    const who = `${(a.credit ?? 'Unknown').replace(/ \((?:cropped|darkened|detail)[^)]*\)/, '')} (${a.license ?? 'license?'})`;
+    credits.set(who, (credits.get(who) ?? new Set()).add(a.url ?? ''));
+  }
   const ai = Object.values(ep.assets ?? {}).some((a) => a.ai) || ep.beats.flatMap(scenesOf).some(({scene: s}) => s.type === 'broll' && s.ai);
+  const free = (who: string) => /public domain|cc0|own work/i.test(who);
   const lf = ep.longForm;
   const isWide = (ep.formats ?? ['short', 'wide']).includes('wide');
   const text = (pdLinks: boolean) => [
@@ -754,25 +808,29 @@ const description = async (slug: string) => {
     'SOURCES',
     ...ep.sources.map((s) => `• ${s}`),
     '',
-    ...(credits.length ? ['IMAGE CREDITS', ...new Set(credits.map((a) => `• ${a.credit ?? 'Unknown'} (${a.license ?? 'license?'})${a.url && (pdLinks || !/public domain|cc0/i.test(a.license ?? '')) ? ' ' + a.url : ''}`)), ''] : []),
-    ep.beats.some((b) => b.scene.type === 'map')
-      ? 'Maps: Natural Earth (public domain); lakes © OpenStreetMap contributors (ODbL). Music and sound effects: original.'
-      : 'Music and sound effects: original.',
+    ...(credits.size ? ['IMAGE CREDITS (cropped, graded or animated)', ...[...credits].filter(([who]) => pdLinks || !free(who)).map(([who, urls]) => `• ${who}${[...urls].filter(Boolean).map((u) => ' ' + u).join('')}`), ...(pdLinks ? [] : [`• Public domain or our own: ${[...new Set([...credits.keys()].filter(free).map((who) => who.split(/[,;(]/)[0].replace(/^.*: | St\. Petersburg.*$/g, '').trim()))].join(', ')}`]), ''] : []),
+    ...(ep.beats.some((b) => b.scene.type === 'map') ? ['Maps: Natural Earth (public domain); lakes © OpenStreetMap contributors (ODbL).'] : []),
+    ep.soundCredit ?? 'Music and sound effects: original.',
     'Narration voice: AI text-to-speech (Google Gemini), written and fact-checked by the channel.',
+    ...(ep.synthetic ? ['The acted scenes are 3D reconstructions, labelled on screen.'] : []),
     ...(ai ? ['Some atmospheric shots are AI-generated illustrations, labelled on screen.'] : []),
     '',
-    (ep.tags ?? ['history', 'shorts']).map((x) => '#' + x.replace(/[^\p{L}\p{N}_]/gu, '')).join(' '),
+    (ep.tags ?? ['history', 'shorts']).slice(0, 5).map((x) => '#' + x.replace(/[^\p{L}\p{N}_]/gu, '')).join(' '),
     '',
     '--- upload checklist (delete before posting) ---',
-    ...(ai ? ['[ ] "Altered or synthetic content": YES'] : ['[ ] "Altered or synthetic content": NO']),
+    ...(ai || ep.synthetic ? ['[ ] "Altered or synthetic content": YES'] : ['[ ] "Altered or synthetic content": NO']),
     ...(lf ? [`[ ] YouTube Studio → this Short → Related video: "${lf.title ?? lf.slug}"`, ...(lf.url ? [] : [`[ ] Add the long video's URL to episode.json "longForm.url" and re-run: npm run describe -- ${slug}`])] : []),
     ...(isWide && t && chapters(ep, t).length ? ['[ ] Chapters are in the description (first line 00:00)'] : []),
     '[ ] Upload the .srt as English subtitles',
     '',
   ].join('\n');
-  // YouTube cuts at 4,900 characters: public-domain images don't need their link, so drop those before losing the voice note and hashtags
-  const full = text(true);
-  return full.split('\n--- upload checklist')[0].length > 4900 ? text(false) : full;
+  // YouTube cuts at 4,900 characters: public-domain images need no credit line of their own, so they share one before losing the voice note and hashtags
+  const size = (x: string) => x.split('\n--- upload checklist')[0].length;
+  let out = text(true);
+  if (size(out) > 4900) out = text(false);
+  if (size(out) > 4900) out = await shortLinks(out);
+  if (size(out) > 4900) warn(`description.txt is ${size(out)} characters: YouTube gets the first 4,900, so credits would be lost. Shorten it before uploading`);
+  return out;
 };
 
 const cmdDescribe = async () => {
@@ -865,7 +923,8 @@ const cmdReview = async () => {
 const run: Record<string, () => unknown> = {
   viewer: async () => void (await (await import('./lib/viewer')).viewerTest(need())),
   recon: () => cmdRecon(need(), args[1] ?? (() => { throw new Error('usage: npm run recon -- <slug> <asset> [--stills] [--short|--wide]'); })(), {stills: flags.has('--stills'), formats: flags.has('--short') ? ['short'] : flags.has('--wide') ? ['wide'] : undefined}),
-  'social-debug': async () => (await import('./lib/social')).debugInstagram(args[0]), social: cmdSocial, 'social-auth': cmdSocialAuth, review: cmdReview, auto: cmdAuto, queue: cmdQueue, next: cmdNext, upload: cmdUpload, publish: cmdPublish, 'youtube-auth': cmdYoutubeAuth, cutdowns: cmdCutdowns, 'import-shorts': cmdImportShorts, describe: cmdDescribe, brief: cmdBrief, import: cmdImport, voices: cmdVoices, new: cmdNew, script: cmdScript, images: cmdImages, voice: cmdVoice, align: cmdAlign, check: () => cmdCheck(), render: cmdRender, thumbnail: cmdThumbnail, stills: cmdStills, studio: cmdStudio, all: cmdAll};
+  stats: async () => (await import('./lib/stats')).stats(),
+  'social-debug': async () => (await import('./lib/social')).debugInstagram(args[0]), social: cmdSocial, showcase: cmdShowcase, 'social-auth': cmdSocialAuth, review: cmdReview, auto: cmdAuto, queue: cmdQueue, next: cmdNext, upload: cmdUpload, publish: cmdPublish, 'youtube-auth': cmdYoutubeAuth, cutdowns: cmdCutdowns, 'import-shorts': cmdImportShorts, describe: cmdDescribe, brief: cmdBrief, import: cmdImport, voices: cmdVoices, new: cmdNew, script: cmdScript, images: cmdImages, voice: cmdVoice, align: cmdAlign, check: () => cmdCheck(), render: cmdRender, thumbnail: cmdThumbnail, stills: cmdStills, studio: cmdStudio, all: cmdAll};
 if (!run[cmd]) {
   console.log(fs.readFileSync(new URL(import.meta.url), 'utf8').split('*/')[0]);
   process.exit(1);

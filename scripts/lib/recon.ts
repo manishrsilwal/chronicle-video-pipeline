@@ -72,6 +72,8 @@ const render3d = (dir: string, key: string, labels: string[], timings: Timings, 
   }
   fs.copyFileSync(path.join(ROOT, 'public/brand/fonts/Archivo.ttf'), path.join(film, 'Archivo.ttf'));
   for (const f of fs.readdirSync(path.join(dir, 'recon'))) if (f.endsWith('.js')) fs.copyFileSync(path.join(dir, 'recon', f), path.join(film, f));
+  // textures and models shared by the episode's scenes
+  if (fs.existsSync(path.join(dir, 'recon/lib'))) fs.cpSync(path.join(dir, 'recon/lib'), path.join(film, 'lib'), {recursive: true});
   for (const f of fs.readdirSync(path.join(dir, 'recon', key))) if (/\.(js|jpg|png)$|^data\.json$/.test(f)) fs.copyFileSync(path.join(dir, 'recon', key, f), path.join(film, f));
   const words = timings.words.filter((w) => w.beat === beat).map((w) => ({w: w.w, a: w.a - win.start, b: w.b - win.start}));
   fs.writeFileSync(path.join(film, 'words.json'), JSON.stringify({dur: win.end - win.start, words}));

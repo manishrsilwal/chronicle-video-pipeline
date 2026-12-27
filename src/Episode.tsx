@@ -6,13 +6,15 @@ import {BeatCtx, makeAt, on, seg, useBeat} from './anim';
 import {Captions, Finish, HandlePill, Header, Opener, Stamp, Table} from './components/chrome';
 import {MapScene} from './scenes/MapScene';
 import {Bars, Broll, Count, Doc, Dossier, Photo, Quote, Timeline, Title, Versus} from './scenes/cards';
-import type {Beat, BrollScene, EpisodeProps, Scene, SfxName, Timings, Word} from './types';
-import {beatWindows, shotWindows} from './timeline';
+import type {Beat, BrollScene, Episode, EpisodeProps, Scene, SfxName, Timings, Word} from './types';
+import {beatWindows, chapterDark, nameCards, shotWindows} from './timeline';
 import {clearOf} from './labels';
 
 const db = (x: number) => 10 ** (x / 20);
 
-export const totalSeconds = (timings: Timings) => timings.dur + 0.4 + channel.endCardSeconds;
+/** a long video that points to another episode holds its end card long enough to read and click (YouTube's end screen sits on it) */
+export const endCardSeconds = (episode?: Episode) => (episode?.next ? 6 : channel.endCardSeconds);
+export const totalSeconds = (timings: Timings, episode?: Episode) => timings.dur + 0.4 + endCardSeconds(episode);
 
 
 /** keep stamps off the person's card: over the facts column on dossiers */
@@ -99,11 +101,12 @@ const EndCard: React.FC<{props: EpisodeProps; t: number}> = ({props, t}) => {
   const {content} = layout;
   const fr = Math.max(0, Math.min(67, Math.floor(t * 24))); // the end card starts on a rounded frame, so t can be a hair below 0
   const short = props.format === 'short';
-  const names = [...new Set(props.credits.map((c) => [c.author, c.license].filter(Boolean).join(', ')).filter(Boolean))];
+  const {longForm, next} = props.episode, link = longForm ? {kicker: 'FULL STORY ON YOUTUBE ▸', title: longForm.title} : next ? {kicker: 'WATCH NEXT ▸', title: next.title} : null;
+  const names = [...new Set(props.credits.map((c) => [c.author?.replace(/[.,;\s]+$/, ''), c.license].filter(Boolean).join(', ')).filter(Boolean))];
   const lines = names.length ? ['Images: ' + names.slice(0, 6).join('; '), 'Sources and full credits in the description'] : ['Sources in the description'];
   // on a Short the credits stand where the captions were, small
   const credits = (
-    <div style={{...(short ? {position: 'absolute', left: 140, top: 1110, width: 800} : {marginTop: 24, width: 1100}), textAlign: 'center', fontFamily: F.mono, fontWeight: 500, fontSize: short ? 20 : 17, lineHeight: short ? 1.35 : 1.5, color: C.grey, opacity: on(t, 0.6)}}>
+    <div style={{...(short ? {position: 'absolute', left: 140, top: 1110, width: 800} : {position: 'absolute', left: 260, right: 260, bottom: 34}), textAlign: 'center', fontFamily: F.mono, fontWeight: 500, fontSize: short ? 20 : 17, lineHeight: short ? 1.35 : 1.5, color: C.grey, opacity: on(t, 0.6)}}>
       {lines.map((l, i) => (
         <div key={i}>{l}</div>
       ))}
@@ -111,19 +114,20 @@ const EndCard: React.FC<{props: EpisodeProps; t: number}> = ({props, t}) => {
   );
   return (
     <AbsoluteFill style={{opacity: on(t, 0, 0.4)}}>
-      <div style={{position: 'absolute', left: content.x + content.w / 2, top: content.y + (short ? (props.episode.longForm ? -30 : 40) : 0), transform: 'translateX(-50%)', display: 'flex', flexDirection: 'column', alignItems: 'center'}}>
-        {props.episode.longForm && (
+      <div style={{position: 'absolute', left: content.x + content.w / 2, top: short ? content.y + (props.episode.longForm ? -30 : 40) : next && !longForm ? 70 : content.y, transform: 'translateX(-50%)', display: 'flex', flexDirection: 'column', alignItems: 'center'}}>
+        {link && (
           <div style={{marginBottom: 34, textAlign: 'center', opacity: on(t, 0.1, 0.4), transform: `translateY(${16 * (1 - on(t, 0.1, 0.4))}px)`}}>
-            <div style={{fontFamily: F.mono, fontWeight: 600, fontSize: short ? 36 : 26, color: C.amber, letterSpacing: 1}}>FULL STORY ON YOUTUBE ▸</div>
-            {props.episode.longForm.title && (
-              <div style={{marginTop: 10, maxWidth: short ? 720 : 1100, fontFamily: F.sans, fontWeight: 800, fontSize: short ? 40 : 44, lineHeight: 1.12, color: C.ink}}>{props.episode.longForm.title}</div>
+            <div style={{fontFamily: F.mono, fontWeight: 600, fontSize: short ? 36 : 26, color: C.amber, letterSpacing: 1}}>{link.kicker}</div>
+            {next?.img && !longForm && <Img src={staticFile(`ep/${next.img}`)} style={{display: 'block', margin: '18px auto 0', width: short ? 560 : 800, height: short ? 315 : 450, objectFit: 'cover', border: `2px solid ${C.amber}`}} />}
+            {link.title && (
+              <div style={{marginTop: 10, maxWidth: short ? 720 : 1100, fontFamily: F.sans, fontWeight: 800, fontSize: short ? 40 : next ? 34 : 44, lineHeight: 1.12, color: C.ink}}>{link.title}</div>
             )}
+            {next && !longForm && <div style={{marginTop: 18, fontFamily: F.sans, fontWeight: 800, fontSize: 44, color: C.amber, opacity: on(t, 1.2, 0.5)}}>SUBSCRIBE FOR THE NEXT CASE</div>}
           </div>
         )}
-        <Img src={staticFile(brand.outro ? `${brand.outro}/${String(fr).padStart(2, '0')}.png` : brand.icon)} style={{width: props.episode.longForm ? (short ? 170 : 160) : short ? 250 : 220, height: 'auto'}} />
-        {!short && credits}
+        {!(next && !longForm && !short) && <Img src={staticFile(brand.outro ? `${brand.outro}/${String(fr).padStart(2, '0')}.png` : brand.icon)} style={{width: link ? (short ? 170 : 160) : short ? 250 : 220, height: 'auto'}} />}
       </div>
-      {short && credits}
+      {credits}
     </AbsoluteFill>
   );
 };
@@ -158,9 +162,14 @@ export const EpisodeComp: React.FC<EpisodeProps> = (props) => {
     }
     return sm;
   }, [timings, fps, durationInFrames]);
-  // a clip heard with its own sound plays without music
-  const alone = wins.filter((_, i) => (episode.beats[i].scene as BrollScene).hold);
-  // no effect marks a cut or a chapter: on a chapter card the music swells and settles before the next line
+  // a clip heard with its own sound plays without music, unless it is scored
+  const alone = wins.filter((_, i) => {
+    const s = episode.beats[i].scene as BrollScene;
+    return s.hold && !s.scored;
+  });
+  // an acted scene with no narrator: the score steps forward to carry it
+  const acted = wins.filter((_, i) => (episode.beats[i].scene as BrollScene).scored);
+  // no effect marks a cut or a chapter: the picture fades, the music swells as it goes and settles before the next line
   const chapters = wins.filter((_, i) => isChapter(episode.beats[i]));
   // a plain number (deaths) is read over quieter music
   const hush = episode.beats.flatMap((b, i) => {
@@ -175,9 +184,10 @@ export const EpisodeComp: React.FC<EpisodeProps> = (props) => {
     const fade = 1 - seg(tt, end - 1.2, end);
     const fadeIn = seg(tt, 0, 0.6);
     const quiet = Math.max(0, ...alone.map((w) => seg(tt, w.start - 0.5, w.start) * (1 - seg(tt, w.end - 0.9, w.end + 0.1))));
-    const swell = Math.max(0, ...chapters.map((w) => seg(tt, w.start - 0.2, w.start + 1) * (1 - seg(tt, w.end - 0.2, w.end + 0.9))));
+    const swell = Math.max(0, ...chapters.map((w) => seg(tt, w.start - 1, w.start + 0.8) * (1 - seg(tt, w.end - 0.4, w.end + 0.7))));
+    const lead = Math.max(0, ...acted.map((w) => seg(tt, w.start - 0.3, w.start + 0.6) * (1 - seg(tt, w.end - 0.5, w.end + 0.3))));
     const low = Math.max(0, ...hush.map((w) => seg(tt, w.start - 0.3, w.start + 0.5) * (1 - seg(tt, w.end, w.end + 1))));
-    return db(channel.music.levelDb + (episode.musicDb ?? 0) - 8 * low + channel.music.chapterLiftDb * swell + channel.music.duckDb * (speaking[f] ?? 0) + channel.music.endLiftDb * lift) * fade * fadeIn * (1 - quiet);
+    return db(channel.music.levelDb + (episode.musicDb ?? 0) - 8 * low + 4 * lead + channel.music.chapterLiftDb * swell + channel.music.duckDb * (speaking[f] ?? 0) + channel.music.endLiftDb * lift) * fade * fadeIn * (1 - quiet);
   };
 
   return (
@@ -217,10 +227,11 @@ export const EpisodeComp: React.FC<EpisodeProps> = (props) => {
       <Sequence from={Math.round(voiceEnd * fps)} name="end card">
         <EndCard props={props} t={t - voiceEnd} />
       </Sequence>
+      {chapters.length > 0 && <AbsoluteFill style={{background: '#000', opacity: chapterDark(chapters, t)}} />}
       {opener && <Opener lines={opener} t={t} />}
       <HandlePill layout={layout} handle={channel.handle} />
       {/* burned-in captions only on Shorts; long videos get the .srt as YouTube captions instead */}
-      {format === 'short' && t < voiceEnd && <Captions layout={layout} words={timings.words} groups={timings.captions} t={t} />}
+      {format === 'short' && t < voiceEnd && <Captions layout={layout} words={timings.words} groups={timings.captions} names={nameCards(episode.beats, timings)} t={t} />}
       <Finish layout={layout} />
 
       <Audio src={staticFile('ep/narration.wav')} />

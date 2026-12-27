@@ -74,6 +74,7 @@ Persuasion here means choosing the most interesting true thing and saying it cle
 
 - **Never invent** a quote, dialogue, number, date, name, place or coordinate. If you are not sure of a fact, leave it out of the script. Don't hedge it into the narration.
 - **Every factual claim** in `say`, `opener`, `header`, `stamp` and on-screen labels gets a row in `facts`, with a specific source (author, title, year, or institution page). "Wikipedia" alone is not a source. Name what Wikipedia cites, or a book, archive, museum or government page.
+- **Who did it, and who else?** For every action, check who did it, with what, in what order, and who else took part. A shorter line may say less, but it must stay true: "American forces sank her", never "American planes sank her" when a destroyer hit her too.
 - When sources disagree, either say so in the narration ("estimates range from … to …") or use the figure most sources agree on, and note the disagreement in `facts`.
 - **Quotes** (`quote` scene): only real, sourced wording of 25 words or fewer, attributed to the person and year. If unsure of the exact wording, paraphrase it in `say` instead.
 - **Coordinates:** decimal degrees, from a gazetteer or Wikipedia's coordinates for the place. Approximate historical sites (a battlefield, a launch point at sea) get a `facts` row saying they are approximate.
@@ -107,12 +108,12 @@ Set `"tone"` in episode.json from how serious the story is. The voice stays the 
 | `neutral` | most stories: inventions, politics, expeditions, discoveries | natural documentary pace |
 | `brisk` | odd, surprising or light stories with no deaths at their centre | lively, with momentum |
 
-If people died in the moment you tell, the tone is `grave`. A faster tone fits more words into the same time, so the word range in "Your task" depends on the tone you pick.
+**Use `neutral` for every episode, deaths included** (the user, 25 Dec 2026: `grave` is too slow and reads as boring). `brisk` only for light stories. `grave` is retired. A faster tone fits more words into the same time, so the word range in "Your task" depends on the tone you pick.
 
 | Format | Spoken words | Beats | Each beat |
 |---|---|---|---|
-| Short (default) | by tone, see "Your task" (≈ 50–60 s) | 5–8 | 1–2 sentences, 4–12 s |
-| Long-form | 900–1,500 (≈ 7–12 min) | 30–60 | 1–3 sentences; `title` beats as silent chapter cards |
+| Short (default) | by tone, see "Your task" (≈ 40–50 s) | 5–8 | 1–2 sentences, 4–12 s |
+| Long-form | 1,250–1,900 (≈ 10–15 min) | 30–60 | 1–3 sentences; `title` beats as silent chapter cards |
 
 Write for the ear:
 - Short sentences.
@@ -149,7 +150,7 @@ Add voice tags so the read sounds like a person telling the story, not a list be
   "tags": ["history", "3–6 more"],
   "formats": ["short"],                 // or ["wide"] for long-form, or both
   "look": "mono",                       // long videos only
-  "tone": "grave",                      // grave | neutral | brisk (section 5)
+  "tone": "neutral",                    // neutral (default) | brisk; grave is retired (section 5)
   "voice": {"style": "…"},              // the voice direction for this story (section 5); never a voiceName
   "thumbnail": {"text": "≤ 5 words", "kicker": "PLACE · YEAR", "src": "assetKey"},   // long-form only: a photo asset, text that makes people click without overstating; it is fact-checked
   "opener": ["FIVE CLOCKS.", "NONE AGREED."],   // Shorts only: the big opening line, 1–2 lines of ≤ 24 chars (section 7); it is fact-checked
@@ -221,9 +222,9 @@ What makes a 3D scene work:
 - Nothing may look like fire, blood or damage before the story gets there.
 - Look at stills from every scene (`--stills`) before rendering: labels cropped, overlapping or on top of the subject are the usual faults.
 
-**No repeats, and draw what no camera saw.** Show one photo or clip at most twice, and never the same seconds of a clip twice (`npm run check` warns); the last beat may return to the opening picture. Before reusing footage, search again (Commons, archive.org's National Archives and newsreel collections) or draw a diagram. A long video wants 8 or more drawn infographics (reconstructions, maps): size, layout, route, timing, how it failed, how someone escaped, the theories. Each one explains something the footage can't, moves with the narration, and uses only sourced facts.
+**No repeats, and draw what no camera saw.** Show each photo or clip once (holding it across back-to-back beats is fine), and never the same seconds of a clip twice (`npm run check` warns); the last beat may return to the opening picture. Before reusing footage, search again (Commons, archive.org's National Archives and newsreel collections) or draw a diagram. A long video wants 8 or more drawn infographics (reconstructions, maps): size, layout, route, timing, how it failed, how someone escaped, the theories. Each one explains something the footage can't, moves with the narration, and uses only sourced facts.
 
-**Focus text.** `photo` and `broll` take `"big": {"text": "24 JULY 1987", "small": "PERSIAN GULF", "at?": "word", "accent?": true, "up?": true}`: one to five large words over the darkened picture. Use it only when the viewer must hold on to one thing (a date, a place, a term, the number that matters), about once every 20 seconds at most. `accent` colours it, only when those words are the thing to look at. `up` moves it clear of something lower in the frame.
+**Focus text.** `photo` and `broll` take `"big": {"text": "24 JULY 1987", "small": "PERSIAN GULF", "at?": "word", "accent?": true, "up?": true}`: one to five large words over the darkened picture. Use it only when the viewer must hold on to one thing (a date, a place, a term, the number that matters), about once every 20 seconds at most. `accent` colours it, only when those words are the thing to look at. `up` moves it clear of something lower in the frame. **Rare:** one text on screen at a time (never with a name plate), at most 2 texts a minute counting number, versus, quote and timeline cards, and only for a spoken fact (`prompts/user-feedback.md`, 25 Dec).
 
 **Map notes:**
 - `kind: "target"` (red) marks the place the story is about, and `"quiet"` (grey) marks context.

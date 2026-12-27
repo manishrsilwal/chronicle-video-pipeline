@@ -28,9 +28,9 @@ Set `"look": "mono"`: pictures go near-greyscale and the one accent colour (ambe
 
 ## Length
 
-- Set `"tone"`: `grave` (deaths, disasters; slow, measured), `neutral` (most stories) or `brisk` (odd or light stories, no deaths at their centre). The voice stays the same; the tone sets the delivery and pace (`config/channel.json` gemini.tones).
-- Short: 95–115 spoken words if grave, 120–146 if neutral, 135–164 if brisk (≈ 50–60 s). 5–8 beats; a beat is one idea, 1–2 sentences, 4–12 s.
-- Long-form: 900–1,500 words, 30–60 beats. Use `title` beats as chapter cards, with empty narration: `{"id": "ch2", "say": "", "scene": {"type": "title", "kicker": "Chapter 2", "title": "The first convoy"}}`. **Never have the narrator read a chapter number or name.** The card is a silent break of about three seconds while the music lifts; the pipeline opens the pause in the recording. The next line starts the new scene and doesn't repeat the title.
+- Set `"tone": "neutral"` for every episode, deaths included (`brisk` only for light stories; `grave` is retired: too slow). The voice stays the same; the tone sets the delivery and pace (`config/channel.json` gemini.tones).
+- Short: 40–50 s, which is **105–130 spoken words** at the neutral pace (about 158 wpm inside a beat). 80 words runs only about 30 s. 5–8 beats; a beat is one idea, 1–2 sentences, 4–12 s.
+- Long-form: 1,250–1,900 words (≈ 10–15 min), 30–60 beats. Use `title` beats as chapter cards, with empty narration: `{"id": "ch2", "say": "", "scene": {"type": "title", "kicker": "Chapter 2", "title": "The first convoy"}}`. **Never have the narrator read a chapter number or name.** The card is a silent break of about three seconds while the music lifts; the pipeline opens the pause in the recording. The next line starts the new scene and doesn't repeat the title.
 - Write for the ear: short sentences, numbers as they are said. Avoid parentheses, abbreviations and symbols in `say` (write "metres", not "m").
 
 ## Voice direction
@@ -84,7 +84,7 @@ Add voice tags so the read sounds like a person telling the story, not a list be
 | `dossier` | introducing a person | `src, name, years?, facts?[]` (≤ 3 short facts) |
 | `bars` | comparing 2–4 quantities | `title?, items[{label, value, note?, at?, dim?}]` |
 | `timeline` | 2–5 dated events | `items[{year, label, at?}]` |
-| `versus` | either/or, claim vs fact, two people | `title?, left{lines[], foot?}, right{lines[], foot?}, at?` |
+| `versus` | either/or, claim vs fact, two people | `title?, left{lines[], foot?, at?}, right{lines[], foot?, at?}, at?, src?` — each card lands on its own spoken word: `left.at` (default: at once) and `right.at` (default: the scene's `at`). Cue each half on the word that names it, never seconds before or after (a box that comes early gives the answer away; a late one reads as out of sync) |
 | `quote` | a real, sourced quotation (≤ 25 words) | `text, who, when?, at?` — the narrator reads the quote aloud, word for word, inside `say`; put `at` on the quote's first word, so it appears as it is spoken |
 | `broll` | video clips (archive film, Veo) | `src, ai?: true for AI footage, start?, label?` |
 | `broll` (reconstruction) | a moment with no footage or photo: a 3D scene (long video) or drawn map or diagram, labelled RECONSTRUCTION | `src` = an asset with `recon: {labels: [...]}`, one beat per asset; every on-screen word must be one of its labels |
@@ -122,9 +122,9 @@ What makes a 3D scene work:
 - Nothing may look like fire, blood or damage before the story gets there.
 - Look at stills from every scene (`--stills`) before rendering: labels cropped, overlapping or on top of the subject are the usual faults.
 
-**No repeats, and draw what no camera saw.** Show one photo or clip at most twice, and never the same seconds of a clip twice (`npm run check` warns); the last beat may return to the opening picture. Before reusing footage, search again (Commons, archive.org's National Archives and newsreel collections) or draw a diagram. A long video wants 8 or more drawn infographics (reconstructions, maps): size, layout, route, timing, how it failed, how someone escaped, the theories. Each one explains something the footage can't, moves with the narration, and uses only sourced facts.
+**No repeats, and draw what no camera saw.** Show each photo or clip once (holding it across back-to-back beats is fine), and never the same seconds of a clip twice (`npm run check` warns); the last beat may return to the opening picture. Before reusing footage, search again (Commons, archive.org's National Archives and newsreel collections) or draw a diagram. A long video wants 8 or more drawn infographics (reconstructions, maps): size, layout, route, timing, how it failed, how someone escaped, the theories. Each one explains something the footage can't, moves with the narration, and uses only sourced facts.
 
-**Focus text.** `photo` and `broll` take `"big": {"text": "24 JULY 1987", "small": "PERSIAN GULF", "at?": "word", "accent?": true, "up?": true}`: one to five large words over the darkened picture. Use it only when the viewer must hold on to one thing (a date, a place, a term, the number that matters), about once every 20 seconds at most. `accent` colours it, only when those words are the thing to look at. `up` moves it clear of something lower in the frame.
+**Focus text.** `photo` and `broll` take `"big": {"text": "24 JULY 1987", "small": "PERSIAN GULF", "at?": "word", "accent?": true, "up?": true}`: one to five large words over the darkened picture. Use it only when the viewer must hold on to one thing (a date, a place, a term, the number that matters), about once every 20 seconds at most. `accent` colours it, only when those words are the thing to look at. `up` moves it clear of something lower in the frame. **Rare:** one text on screen at a time (never with a name plate), at most 2 texts a minute counting number, versus, quote and timeline cards, and only for a spoken fact (`prompts/user-feedback.md`, 25 Dec).
 
 Also: `"ring": [x, y, rx, ry]` on a `photo` circles the thing to look at (fractions of the 16:9 frame; wide video only). `"color": true` keeps a photo's own colours in the mono look. `"film": true` on a `broll` frames old 4:3 film on black instead of stretching it; keep soft footage short.
 
@@ -145,3 +145,5 @@ Visual rhythm for a Short: alternate scene types; no two maps in a row unless it
 ## FACTS.md
 
 A table: `| Claim | Source | Status |`. One row per number, date, name, quote and causal claim. Status is `to verify` until the user checks it; only the user marks rows `verified`.
+
+**Correct the script before it is voiced.** A script is ready only when the fact-check's corrections are in it. **Who did it, and who else?** For every action, check who did it, with what, in what order, and who else took part. A shorter line may say less, but it must stay true: "American forces sank her", never "American planes sank her" when a destroyer hit her too. Never leave a row marked `Simplified:`: reword the line instead (`npm run check` fails on it).

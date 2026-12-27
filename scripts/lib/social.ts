@@ -55,7 +55,8 @@ const pieces = (slug: string) => {
   const ep = readEpisode(slug);
   const d = path.join(outDir(slug), 'description.txt');
   const desc = fs.existsSync(d) ? fs.readFileSync(d, 'utf8') : '';
-  const summary = desc.split('\n\n')[1]?.trim() ?? '';
+  // a Short's description opens with the long video's link and its own title, so prefer the episode's hook
+  const summary = ep.hook?.trim() || (desc.split('\n\n')[1]?.trim() ?? '');
   const yt = fs.existsSync(path.join(outDir(slug), 'youtube.json')) ? readJson<{url: string}>(path.join(outDir(slug), 'youtube.json')).url : '';
   const tags = [...new Set([...(cfg().hashtags as string[])])].slice(0, 5).join(' ');
   return {ep, summary, yt, tags};
@@ -68,13 +69,14 @@ export const reelCaption = (slug: string, links = true) => {
   const more = !links
     ? ep.longForm?.url ? 'Full story on our YouTube channel (link in bio).' : 'Sources and credits on our YouTube channel (link in bio).'
     : ep.longForm?.url ? `Full story on YouTube: ${ep.longForm.url}` : yt ? `Sources and credits: ${yt}` : 'Sources and credits on our YouTube channel.';
-  return [ep.title.replace(/#shorts/gi, '').trim(), summary, more, tags].filter(Boolean).join('\n\n').slice(0, 2200);
+  const lead = ep.caption?.trim() ? [ep.caption.trim()] : [ep.title.replace(/#shorts/gi, '').trim(), summary];
+  return [...lead, more, tags].filter(Boolean).join('\n\n').slice(0, 2200);
 };
 
 /** TikTok: drafts can't carry a caption through the API, so it's saved (and copied to the clipboard) for you to paste */
 export const tiktokCaption = (slug: string) => {
   const {ep, tags} = pieces(slug);
-  return `${ep.title.replace(/#shorts/gi, '').trim()} ${tags}`.slice(0, 2200);
+  return `${ep.caption?.trim() || ep.title.replace(/#shorts/gi, '').trim()} ${tags}`.slice(0, 2200);
 };
 
 type FbTok = {pageId: string; pageName: string; token: string; savedAt: number; igId?: string; igUsername?: string; userToken?: string; userTokenExpiresAt?: number};
@@ -108,7 +110,12 @@ const facebookSource = async (slug: string): Promise<string | null> => {
 
 // ─── Instagram (Instagram API with Facebook Login: the Instagram account linked to your Page) ──
 
-const postInstagram = async (slug: string, video: string) => {
+/** an upload Instagram has already processed; it can be published for 24 h (23 here, to be safe) */
+const readyFile = (slug: string) => path.join(outDir(slug), 'instagram-ready.json');
+export const readyUsable = (r: {at: number; size: number} | null, size: number, now = Date.now()) => !!r && r.size === size && now - r.at < 23 * 36e5;
+
+/** prepare: upload and wait for processing, but publish nothing; the later post then only has to press publish */
+const postInstagram = async (slug: string, video: string, prepare = false) => {
   const t = readTok<FbTok>('facebook');
   if (!t?.igId) throw new Error('Instagram is not connected: link your Instagram (Creator/Business) to your Facebook Page, then bun run social-auth meta');
   if (!t.userToken) throw new Error('Instagram needs your user login too: run bun run social-auth meta again (with a fresh Graph API Explorer token)');
@@ -122,21 +129,37 @@ const postInstagram = async (slug: string, video: string) => {
   const make = (extra: Record<string, string>) => call(`${FB}/${v}/${t.igId}/media`, {method: 'POST', what: 'Instagram container', body: form({media_type: 'REELS', caption: reelCaption(slug, false), share_to_feed: true, access_token: tok, ...extra})});
   const waitFor = async (id: string, maxPolls = 60) => {
     for (let i = 0; ; i++) {
-      const st = await call(`${FB}/${v}/${id}?fields=status_code,status&access_token=${tk}`, {what: 'Instagram status'});
+      const st = await call(`${FB}/${v}/${id}?fields=status_code,status,video_status&access_token=${tk}`, {what: 'Instagram status'});
       if (st.status_code === 'FINISHED') return;
       if (st.status_code === 'ERROR' || st.status_code === 'EXPIRED') throw new Error(`Instagram processing failed: ${st.status ?? st.status_code}`);
+      // Meta lost the upload (its server says "file not found"); 30 s, because a few of these still finish
+      if (i >= 3 && st.video_status?.uploading_phase?.status === 'error') throw new Error('Meta lost the upload');
       if (i >= maxPolls) throw new Error(`still processing after ${maxPolls * 10}s`);
       if (i % 3 === 2) log(`Instagram: still processing (${(i + 1) * 10}s, status ${st.status_code ?? '?'})…`);
       await sleep(10000);
     }
   };
   // Meta's upload endpoint fails at random on some connections (400 ProcessingFailedError, bytes lost),
-  // so each attempt is a fresh container + upload; a 400 gets 2 min to prove it arrived anyway
+  // so each attempt is a fresh container + upload; a 400 gets a short wait to prove it arrived anyway
   const file = instagramReady(video);
   const size = String(fs.statSync(file).size);
   let c: any;
   let ok = false;
-  for (let attempt = 1; attempt <= 4 && !ok; attempt++) {
+  const tries = 12; // about half the uploads get lost on Meta's side, whatever their size (measured 27 Dec 2026)
+  const saved = fs.existsSync(readyFile(slug)) ? readJson<{id: string; at: number; size: number}>(readyFile(slug)) : null;
+  if (!prepare && readyUsable(saved, Number(size))) {
+    try {
+      await waitFor(saved!.id, 3);
+      c = {id: saved!.id};
+      ok = true;
+      log('Instagram: using the upload prepared earlier');
+    } catch (e) {
+      warn(`Instagram: the prepared upload can't be used (${(e as Error).message}); uploading again`);
+    }
+  }
+  let at = 0;
+  for (let attempt = 1; attempt <= tries && !ok; attempt++) {
+    at = Date.now();
     c = await make({upload_type: 'resumable'});
     let status = 0;
     try {
@@ -147,15 +170,21 @@ const postInstagram = async (slug: string, video: string) => {
       warn(`Instagram upload attempt ${attempt}: ${(e as Error).message}`);
     }
     try {
-      await waitFor(c.id, status === 200 ? 60 : 12); // 10 min after a clean upload, 2 min after a failed one
+      await waitFor(c.id, status === 200 ? 60 : 12); // 10 min after a clean upload, at most 2 min after a failed one
       ok = true;
     } catch (e) {
-      warn(`Instagram attempt ${attempt} didn't finish (${(e as Error).message}); ${attempt < 4 ? 'trying a fresh upload' : 'giving up on direct upload'}`);
+      warn(`Instagram attempt ${attempt} didn't finish (${(e as Error).message}); ${attempt < tries ? 'trying a fresh upload' : 'giving up on direct upload'}`);
     }
+  }
+  if (prepare) {
+    if (!ok) throw new Error(`Instagram: ${tries} upload attempts failed`);
+    writeJson(readyFile(slug), {id: c.id, at, size: Number(size)});
+    log('Instagram: uploaded and processed, NOT published; good for 23 hours');
+    return {id: c.id as string, url: ''};
   }
   if (!ok) {
     const fbSource = await facebookSource(slug);
-    if (!fbSource) throw new Error('Instagram: 4 upload attempts failed (connection to Meta keeps dropping). Retry later: bun run social -- ' + slug + ' --only instagram');
+    if (!fbSource) throw new Error('Instagram: 12 upload attempts failed (Meta keeps losing the upload). Retry later: bun run social -- ' + slug + ' --only instagram');
     log('Instagram: fetching the video from the Facebook Reel instead…');
     c = await make({video_url: fbSource});
     await waitFor(c.id, 60);
@@ -291,6 +320,13 @@ const postTiktok = async (slug: string, video: string) => {
 type Done = Partial<Record<Platform | 'facebookLong', {id: string; url: string; at: string}>>;
 const POST: Record<Platform, (slug: string, video: string) => Promise<{id: string; url: string}>> = {instagram: postInstagram, facebook: postFacebook, tiktok: postTiktok};
 
+export const prepareInstagram = async (slug: string) => {
+  loadEnv();
+  const rec = path.join(outDir(slug), 'social.json');
+  if (fs.existsSync(rec) && readJson<any>(rec).instagram) return log(`${slug}: already on Instagram`);
+  await postInstagram(slug, path.join(outDir(slug), `${slug}-short.mp4`), true);
+};
+
 export const connected = (p: Platform) => (p === 'instagram' ? !!readTok<FbTok>('facebook')?.igId : fs.existsSync(tokFile(p)));
 
 /** post one rendered episode everywhere it isn't yet: the vertical video to every platform, the long one to Facebook only; returns what failed */
@@ -337,6 +373,18 @@ export const postAll = async (slug: string, opts: {only?: Platform[]; force?: bo
 };
 
 /** bun run social-debug: tests Instagram video processing WITHOUT publishing anything (containers are never published) */
+/** read-only numbers for one posted Reel or video; a metric the token may not read comes back as its error */
+export const metaStats = async (p: 'facebook' | 'instagram', id: string, reel = true) => {
+  const t = readTok<FbTok>('facebook');
+  if (!t) throw new Error('Facebook is not connected: bun run social-auth meta');
+  const v = cfg().graphVersion;
+  const tk = encodeURIComponent(p === 'instagram' ? (t.userToken ?? t.token) : t.token);
+  const get = (q: string) => call(`${FB}/${v}/${id}${q}${q.includes('?') ? '&' : '?'}access_token=${tk}`, {what: `${p} stats`, tries: 1}).catch((e) => ({error: (e as Error).message.slice(0, 160)}));
+  return p === 'instagram'
+    ? {post: await get('?fields=like_count,comments_count,timestamp'), insights: await get('/insights?metric=reach,views,saved,shares,ig_reels_avg_watch_time')}
+    : {post: await get('?fields=created_time,likes.summary(true).limit(0),comments.summary(true).limit(0)'), insights: await get('/video_insights?metric=' + (reel ? 'blue_reels_play_count,post_video_avg_time_watched' : 'total_video_views,total_video_avg_time_watched'))};
+};
+
 export const debugInstagram = async (slug?: string) => {
   const t = readTok<FbTok>('facebook');
   if (!t?.igId || !t.userToken) throw new Error('Instagram not connected: bun run social-auth meta');
@@ -401,7 +449,7 @@ export const authorize = async (p: string) => {
   if (p === 'meta' || p === 'facebook' || p === 'instagram') {
     const id = process.env.META_APP_ID, secret = process.env.META_APP_SECRET;
     if (!id || !secret) throw new Error('set META_APP_ID and META_APP_SECRET in .env first');
-    log('Graph API Explorer → your app → User Token → add pages_show_list, pages_read_engagement, pages_manage_posts, instagram_basic, instagram_content_publish, business_management → Generate Access Token (tick your Page and Instagram). Paste it here.');
+    log('Graph API Explorer → your app → User Token → add pages_show_list, pages_read_engagement, pages_manage_posts, instagram_basic, instagram_content_publish, business_management, read_insights, instagram_manage_insights → Generate Access Token (tick your Page and Instagram). Paste it here.');
     const short = await ask('Facebook user token: ');
     const long = await call(`${FB}/${v}/oauth/access_token?grant_type=fb_exchange_token&client_id=${id}&client_secret=${secret}&fb_exchange_token=${encodeURIComponent(short)}`, {what: 'Facebook token exchange'});
     const pages = (await call(`${FB}/${v}/me/accounts?fields=id,name,access_token,instagram_business_account{id,username}&access_token=${encodeURIComponent(long.access_token)}`, {what: 'Facebook pages'})).data as {id: string; name: string; access_token: string; instagram_business_account?: {id: string; username?: string}}[];

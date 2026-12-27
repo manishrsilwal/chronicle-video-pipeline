@@ -2,6 +2,8 @@ import React from 'react';
 import {AbsoluteFill, Img, random, staticFile, useCurrentFrame, useVideoConfig} from 'remotion';
 import {brand, C, F, type Layout} from '../theme';
 import {mix, on, seg, eo} from '../anim';
+import {fitText} from '@remotion/layout-utils';
+import type {nameCards} from '../timeline';
 import type {CaptionGroup, Word} from '../types';
 import {OPENER, SAFE, openerRows} from '../labels';
 
@@ -184,8 +186,25 @@ export const HandlePill: React.FC<{layout: Layout; handle: string; opacity?: num
   );
 };
 
+/** a person's name in the captions' own place: first name, large surname, small role. One text on screen, never two */
+const NameCard: React.FC<{layout: Layout; card: ReturnType<typeof nameCards>[number]; t: number}> = ({layout, card, t}) => {
+  const parts = card.tag.name.toUpperCase().split(' '), surname = parts.pop() as string, y = layout.captionY;
+  const size = Math.min(84, fitText({text: surname, withinWidth: 600, fontFamily: F.sans, fontWeight: 850}).fontSize);
+  const line: React.CSSProperties = {position: 'absolute', left: 0, width: layout.W, textAlign: 'center', whiteSpace: 'nowrap', lineHeight: 1};
+  return (
+    <AbsoluteFill style={{fontFamily: F.sans, textShadow: '0 3px 14px rgba(0,0,0,0.95), 0 0 2px rgba(0,0,0,0.9)', transform: `scale(${mix(0.94, 1, on(t, card.a, 0.12))})`, transformOrigin: `50% ${y - 60}px`}}>
+      <div style={{...line, top: y - 150, fontSize: 50, fontWeight: 800, letterSpacing: 0.5, color: t < card.spoken ? C.amber : C.ink}}>{parts.join(' ')}</div>
+      <div style={{...line, top: y - 96, fontSize: size, fontWeight: 850, color: t < card.spoken ? '#fff' : C.amber}}>{surname}</div>
+      {card.tag.role && <div style={{...line, top: y - 6, fontSize: 36, fontWeight: 600, color: C.ink}}>{card.tag.role}</div>}
+    </AbsoluteFill>
+  );
+};
+
 /** word-by-word captions, current word in amber (same look as the earlier Shorts) */
-export const Captions: React.FC<{layout: Layout; words: Word[]; groups: CaptionGroup[]; t: number}> = ({layout, words, groups, t}) => {
+export const Captions: React.FC<{layout: Layout; words: Word[]; groups: CaptionGroup[]; names: ReturnType<typeof nameCards>; t: number}> = ({layout, words, groups, names, t}) => {
+  const card = names.find((n) => t >= n.a && t < n.b);
+  if (card) return <NameCard layout={layout} card={card} t={t} />;
+  if (names.some((n) => t >= n.b && t < n.quiet)) return null;
   const g = groups.find((q) => t >= q.a && t < q.b);
   if (!g) return null;
   const ws = g.words.map((i) => words[i]);
