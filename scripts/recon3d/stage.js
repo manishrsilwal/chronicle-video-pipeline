@@ -2,6 +2,7 @@
 // A scene is `export default st => { …build…; return t => { …move things to second t… } }`. Everything is a function of t.
 import * as THREE from 'three';
 import { makePost } from '/core/three/post.js';
+import { FullScreenQuad } from 'three/addons/postprocessing/Pass.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 export { THREE };
@@ -23,13 +24,18 @@ const noBadPixels = post => { const m = post.dof.coc.material, a = 'vec3 col = t
 
 // The page's own size decides the format. In a 9:16 Short (st.short) the centre of the shot sits at y 700, clear of the
 // captions below it; st.tall = { back, fov } moves every camera back and widens it; a label's `short: {…}` replaces its settings.
+const qs = new URLSearchParams(location.search), TEST = Object.fromEntries(['ao', 'sky', 'blur'].map(k => [k, qs.get(k) !== '0']));
+// 11 motion blur: the shutter stays open for half a frame; N moments are averaged as light, before tone mapping. Each is shifted by part of a pixel, which also smooths edges.
+const makeShutter = (R, post, W, H, N) => { const rt = new THREE.WebGLRenderTarget(W, H, { type: THREE.FloatType }), out = post.composer.passes.at(-1); post.composer.removePass(out); post.composer.renderToScreen = false; out.renderToScreen = true;
+  const add = new FullScreenQuad(new THREE.ShaderMaterial({ uniforms: { a: { value: null }, k: { value: 1 / N } }, vertexShader: 'varying vec2 u; void main(){ u=uv; gl_Position=vec4(position.xy,0.,1.); }', fragmentShader: 'varying vec2 u; uniform sampler2D a; uniform float k; void main(){ gl_FragColor=vec4(texture2D(a,u).rgb*k,1.); }', depthTest: false, depthWrite: false, transparent: true, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneFactor }));
+  return { shoot(draw) { const auto = R.autoClear; for (let i = 0; i < N; i++) { draw(i); post.composer.render(); add.material.uniforms.a.value = post.composer.readBuffer.texture; R.autoClear = false; R.setRenderTarget(rt); if (!i) { R.setClearColor(0, 0); R.clear(); } add.render(R); R.autoClear = auto; } R.setRenderTarget(null); out.render(R, null, rt); } }; };
 export function makeStage(words, allowed) {
   const W = innerWidth, H = innerHeight, short = H > W;
   const R = new THREE.WebGLRenderer({ canvas: document.getElementById('c') }); R.setSize(W, H, false); R.toneMapping = THREE.ACESFilmicToneMapping;
   R.shadowMap.enabled = true; R.shadowMap.type = THREE.PCFSoftShadowMap;
   const S = new THREE.Scene(), cam = new THREE.PerspectiveCamera(30, W / H, .5, 3000), time = { value: 0 }, st = { S, cam, R, time, dur: words.dur, exposure: 1.05, short, tall: { back: 1.25, fov: 1.5 } }; if (short) cam.setViewOffset(W, H, 0, 260, W, H);
   S.environment = new THREE.PMREMGenerator(R).fromScene(new RoomEnvironment(), .04).texture; S.environmentIntensity = .25;
-  let post; st.post = (o = {}) => { post = makePost(R, S, cam, W, H, { ssaa: 2, ao: false, ...o }); noBadPixels(post); post.bloom.strength = .32; post.bloom.radius = .65; post.bloom.threshold = .95; post.vig.uniforms.amt.value = .5; return post; };
+  let post; st.post = (o = {}) => { post = makePost(R, S, cam, W, H, { ssaa: 1, ao: TEST.ao, aoRadius: .16, aoScale: 1.3, aoAmt: .7, ...o }); noBadPixels(post); post.bloom.strength = .32; post.bloom.radius = .65; post.bloom.threshold = .95; post.vig.uniforms.amt.value = .5; return post; };
 
   // when a word is spoken, in seconds of this beat; n = which time it is said
   st.W = (word, n = 1) => { const c = s => s.toLowerCase().replace(/[^a-z0-9-]/g, ''), hit = words.words.filter(w => c(w.w) === c(word))[n - 1]; if (!hit) throw new Error(`"${word}" is not spoken in this beat`); return hit.a; };
@@ -45,6 +51,10 @@ export function makeStage(words, allowed) {
     if (a[1] >= a[0] && a[1] >= a[2]) uv.setXY(i, x / m, -z / m); else if (a[0] > a[2]) uv.setXY(i, z / m, y / m); else uv.setXY(i, x / m, y / m); } return o; };
   st.model = (name, x = 0, y = 0, z = 0, turn = 0, size = 1, parent = S) => { const g = new THREE.Group(); g.position.set(x, y, z); g.rotation.y = turn; g.scale.setScalar(size); parent.add(g); st.loading.push(new GLTFLoader().loadAsync(`lib/${name}/model.gltf`).then(m => { m.scene.traverse(q => { if (q.isMesh) q.castShadow = q.receiveShadow = true; }); g.add(m.scene); g.onload?.(m.scene); })); return g; };
   st.sun = (x, y, z, k = 3, color = 0xcfe2ff, size = 60, shadow = true) => { const l = new THREE.DirectionalLight(color, k); l.position.set(x, y, z); if (shadow) { l.castShadow = true; l.shadow.mapSize.set(4096, 4096); Object.assign(l.shadow.camera, { left: -size, right: size, top: size, bottom: -size, near: 1, far: 900 }); l.shadow.bias = -.0004; l.shadow.normalBias = .05; } S.add(l, l.target); return l; };
+  st.skyLight = (dome, { moon = V(1, 1, 1), glow: g = [3.6, 4.1, 4.8], ground = [.055, .07, .095], k = 1 } = {}) => { if (!TEST.sky) return; const E = new THREE.Scene(), d = new THREE.Mesh(dome.geometry, dome.material); E.add(d);
+    const f = new THREE.Mesh(new THREE.CircleGeometry(1400, 48), new THREE.MeshBasicMaterial({ color: new THREE.Color(...ground), side: 2 })); f.rotation.x = -Math.PI / 2; f.position.y = -30; E.add(f);
+    const m = new THREE.Mesh(new THREE.SphereGeometry(150, 24, 16), new THREE.MeshBasicMaterial({ color: new THREE.Color(...g) })); m.position.copy(moon.clone().normalize().multiplyScalar(1000)); E.add(m);
+    S.environment = new THREE.PMREMGenerator(R).fromScene(E, .02, 1, 3000).texture; S.environmentIntensity = k; };
   st.fill = (up = 0x6f8fb6, down = 0x2c3a4c, k = 1) => st.add(new THREE.HemisphereLight(up, down, k));
   st.lamp = (x, y, z, k, color = 0xffa257, reach = 30) => { const l = new THREE.PointLight(color, k, reach, 1.7); l.position.set(x, y, z); S.add(l); return l; };
 
@@ -103,7 +113,9 @@ export function makeStage(words, allowed) {
   st.focus = (point, aper = 0, max = 9) => { if (!post) st.post(); post.dof.focus = Math.max(.1, cam.position.distanceTo(point)); post.dof.aper = aper; post.dof.maxCoc = aper ? max : 0; };
   // keys: [second, position, aim, fov?]; eased from one to the next
   st.path = (t, keys) => { let i = 0; while (i < keys.length - 2 && t > keys[i + 1][0]) i++; const a = keys[i], b = keys[i + 1] ?? a, x = clamp((t - a[0]) / Math.max(.001, b[0] - a[0])), k = x * x * (3 - 2 * x); st.look(a[1].clone().lerp(b[1], k), a[2].clone().lerp(b[2], k), lerp(a[3] ?? 30, b[3] ?? 30, k)); };
-  st.render = (t, draw) => { time.value = t; draw(t); R.toneMappingExposure = st.exposure; if (!post) st.post(); post.composer.render();
+  let sh; const N = 8, halton = (i, b) => { let f = 1, r = 0; for (i++; i; i = Math.floor(i / b)) { f /= b; r += f * (i % b); } return r - .5; };
+  st.render = (t, draw) => { const set = x => { time.value = x; draw(x); R.toneMappingExposure = st.exposure; }; if (!post) { set(t); st.post(); } sh ??= makeShutter(R, post, W, H, N); const y0 = short ? 260 : 0;
+    sh.shoot(i => { set(Math.max(0, t + (TEST.blur ? ((i + .5) / N - .5) / 60 : 0))); cam.setViewOffset(W, H, halton(i, 2), y0 + halton(i, 3), W, H); }); set(t); cam.setViewOffset(W, H, 0, y0, W, H); cam.updateMatrixWorld();
     for (const it of items) { let k = ease(t, it.in, .4) * (1 - ease(t, it.out - .3, .3)) * (it.k ? it.k(t) : 1);
       if (it.m) { const [A, B] = it.m.map(f => st.project(typeof f === 'function' ? f(t) : f)), dx = B[0] - A[0], dy = B[1] - A[1], L = Math.hypot(dx, dy) || 1, nx = -dy / L * 16, ny = dx / L * 16, g = ease(t, it.in, .8), X = A[0] + dx * g, Y = A[1] + dy * g; it.p.setAttribute('d', `M${A[0] - nx} ${A[1] - ny}L${A[0] + nx} ${A[1] + ny}M${A[0]} ${A[1]}L${X} ${Y}M${X - nx} ${Y - ny}L${X + nx} ${Y + ny}`); it.p.style.opacity = k; continue; }
       let x = it.x, y = it.y; if (it.at) { const [px, py] = st.project(typeof it.at === 'function' ? it.at(t) : it.at), h = it.size ?? 44; const f = v => typeof v === 'function' ? v(t) : v; x = px + f(it.dx); y = py + f(it.dy); if (short) { if (px < 0 || px > W) k = 0; const w = it.e.offsetWidth, l = it.align === 'center' ? w / 2 : it.align === 'right' ? w : 0; x = Math.max(60 + l, Math.min(W - 60 - w + l, x)); y = Math.max(300, Math.min(960 - h, y)); }
