@@ -37,7 +37,7 @@ const useCut = (t: number, d: number) => {
   const {episode, offset, layout, index} = useBeat();
   // the picture is there on the first frame when an opening line stands over it
   const opens = layout.format === 'short' && !!episode.opener && index === 0;
-  return episode.look === 'mono' || offset !== undefined || opens ? 1 : on(t, 0, d);
+  return episode.look || offset !== undefined || opens ? 1 : on(t, 0, d);
 };
 
 /** a text cued on a spoken word starts LEAD early, as a cut does, so it is readable as the word begins */
@@ -77,15 +77,15 @@ const Big: React.FC<{big?: BigText}> = ({big}) => {
   );
 };
 
-/** who this is: name and role, lower left; under the picture when an old film is framed on black. Long videos only: on a Short the caption shows the name (NameCard) */
-const Tag: React.FC<{tag?: NameTag; film?: boolean}> = ({tag, film}) => {
+/** who this is: name and role, lower left. Long videos only: on a Short the caption shows the name (NameCard) */
+const Tag: React.FC<{tag?: NameTag}> = ({tag}) => {
   const {t, at, layout} = useBeat();
   if (!tag || layout.format === 'short') return null;
   const t0 = cue(at, tag.at, 0.2), k = on(t, t0, 0.4) * (tag.out === undefined ? 1 : 1 - on(t, cue(at, tag.out, 1e9), 0.3));
   return (
     <>
-      {!film && <AbsoluteFill style={{background: 'linear-gradient(transparent 62%, rgba(6,9,14,0.85))', opacity: k}} />}
-      <div style={{position: 'absolute', left: film ? FILM.x : 100, top: film ? FILM.y + FILM.h + 24 : 775, display: 'flex', gap: 24, opacity: k}}>
+      <AbsoluteFill style={{background: 'linear-gradient(transparent 62%, rgba(6,9,14,0.85))', opacity: k}} />
+      <div style={{position: 'absolute', left: 100, top: 775, display: 'flex', gap: 24, opacity: k}}>
         <div style={{width: 8, background: C.amber, transform: `scaleY(${io(seg(t, t0, t0 + 0.4))})`}} />
         <div style={{transform: `translateX(${-24 * (1 - k)}px)`, fontFamily: F.sans, textShadow: '0 2px 18px rgba(0,0,0,0.8)'}}>
           <div style={{fontWeight: 850, fontSize: 72, lineHeight: 1, letterSpacing: -1, wordSpacing: '0.18em', color: '#fff'}}>{tag.name.toUpperCase()}</div>
@@ -297,7 +297,12 @@ export const Bars: React.FC<{scene: BarsScene}> = ({scene}) => {
 };
 
 /* ---------------- quote ---------------- */
-export const Quote: React.FC<{scene: QuoteScene}> = ({scene}) => {
+export const Quote: React.FC<{scene: QuoteScene}> = ({scene}) => (
+  <Behind src={scene.src} focus={scene.focus}>
+    <QuoteCard scene={scene} />
+  </Behind>
+);
+const QuoteCard: React.FC<{scene: QuoteScene}> = ({scene}) => {
   const {t, at, layout} = useBeat();
   const short = layout.format === 'short';
   const words = scene.text.split(' ');
@@ -422,8 +427,6 @@ const clampLine = (t: number, ts: number[]) => {
   return 0;
 };
 
-const FILM = {x: 395, y: 48, w: 1130, h: 850};
-
 /* ---------------- b-roll clip (Veo / archive film). AI clips carry a small label. ---------------- */
 export const Broll: React.FC<{scene: BrollScene; aiTag: string; reconTag: string}> = ({scene, aiTag, reconTag}) => {
   const {t, dur, layout, episode, offset} = useBeat();
@@ -443,11 +446,11 @@ export const Broll: React.FC<{scene: BrollScene; aiTag: string; reconTag: string
       volume={(f) => (scene.hold ? Math.min(1, f / (0.25 * fps), Math.max(0, (scene.hold * fps - f) / (0.4 * fps))) : 0)}
       // a reconstruction runs on the beat's clock, so cutting away and back doesn't restart it
       startFrom={Math.round(((scene.start ?? 0) + (recon ? offset ?? 0 : 0)) * fps)}
-      style={{width: '100%', height: '100%', objectFit: 'cover', filter: !muted || (recon && episode.assets?.[scene.src]?.recon?.red) ? undefined : recon ? 'url(#one-accent)' : film ? 'saturate(0.3) brightness(0.72) contrast(1.2)' : mono(scene.color)}}
+      style={{width: '100%', height: '100%', objectFit: 'cover', objectPosition: scene.focus && `${scene.focus[0] * 100}% ${scene.focus[1] * 100}%`, filter: !muted || (recon && episode.assets?.[scene.src]?.recon?.red) ? undefined : recon ? 'url(#one-accent)' : film ? 'saturate(0.3) brightness(0.84) contrast(1.12)' : mono(scene.color)}}
     />
   );
   return (
-    <AbsoluteFill style={{opacity: cut, background: film ? '#07090D' : undefined}}>
+    <AbsoluteFill style={{opacity: cut}}>
       {muted && recon && (
         // the reconstruction's red joins its amber, so one colour marks the thing to look at; white and blue stay
         <svg width="0" height="0" style={{position: 'absolute'}}>
@@ -460,19 +463,19 @@ export const Broll: React.FC<{scene: BrollScene; aiTag: string; reconTag: string
       {recon && episode.assets?.[scene.src]?.sound && (
         <Audio src={staticFile(`ep/${episode.assets[scene.src].sound}`)} startFrom={Math.round((offset ?? 0) * fps)} volume={(f) => Math.max(0, Math.min(1, (f + 1) / (0.12 * fps), (dur * fps - f) / (0.12 * fps)))} />
       )}
-      {film ? <div style={{position: 'absolute', left: FILM.x, top: FILM.y, width: FILM.w, height: FILM.h, overflow: 'hidden'}}>{video}</div> : video}
-      {!recon && !muted && <AbsoluteFill style={{background: 'rgba(11,14,20,0.22)'}} />}
-      {!muted && !film && <Scrim layout={layout} a={recon ? 0.3 : 0.9} />}
+      {video}
+      {!recon && !episode.look && <AbsoluteFill style={{background: 'rgba(11,14,20,0.22)'}} />}
+      {!episode.look && !film && <Scrim layout={layout} a={recon ? 0.3 : 0.9} />}
       <Big big={scene.big} />
-      <Tag tag={scene.tag} film={film} />
+      <Tag tag={scene.tag} />
       {(isAi || mark) && (
         <div style={layout.format === 'short' ? {...SOURCE, top: 1330, opacity: 0.8} : {position: 'absolute', right: 60, top: 140, fontFamily: F.mono, fontWeight: 500, fontSize: 18, color: 'rgba(236,230,216,0.75)', background: 'rgba(10,12,17,0.6)', padding: '3px 8px'}}>
           {mark ? reconTag : aiTag}
         </div>
       )}
-      {scene.label && <PrintLabel label={scene.label} k={muted ? 1 : on(t, 0.4)} floating inset={film ? {x: FILM.x + 18, y: 1080 - FILM.y - FILM.h + 18} : undefined} />}
+      {scene.label && <PrintLabel label={scene.label} k={muted ? 1 : on(t, 0.4)} floating />}
       {(scene.heard ?? []).filter((h) => t >= h.from && t < h.to).map((h) => (
-        <div key={h.from} style={{position: 'absolute', left: '10%', right: '10%', top: film ? FILM.y + FILM.h + 26 : layout.format === 'short' ? layout.captionY - 60 : layout.content.y + layout.content.h, textAlign: 'center', fontFamily: F.sans, fontWeight: 600, fontSize: layout.format === 'short' ? 44 : scene.big?.title ? 30 : 36, lineHeight: 1.25, color: C.ink, textShadow: '0 2px 14px rgba(0,0,0,0.9)'}}>{`“${h.text}”`}</div>
+        <div key={h.from} style={{position: 'absolute', left: '10%', right: '10%', top: layout.format === 'short' ? layout.captionY - 60 : layout.content.y + layout.content.h, textAlign: 'center', fontFamily: F.sans, fontWeight: 600, fontSize: layout.format === 'short' ? 44 : scene.big?.title ? 30 : 36, lineHeight: 1.25, color: C.ink, textShadow: '0 2px 14px rgba(0,0,0,0.9)'}}>{`“${h.text}”`}</div>
       ))}
     </AbsoluteFill>
   );

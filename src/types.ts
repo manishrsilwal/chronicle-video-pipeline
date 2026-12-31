@@ -25,10 +25,10 @@ export type CountScene = { type: 'count'; value: number; from?: number; prefix?:
 export type PhotoScene = { type: 'photo'; src: string; mode?: 'full' | 'print'; focus?: [number, number]; zoom?: [number, number]; label?: string; sub?: string; big?: BigText; /** circle the thing to look at: centre x, y and radii, as fractions of the 16:9 frame */ ring?: [number, number, number, number]; /** keep the photo's own colours in the muted look */ color?: boolean; /** a print kept small (a hard picture: a body, a wound) */ small?: boolean; tag?: NameTag };
 export type DossierScene = { type: 'dossier'; src: string; name: string; years?: string; facts?: string[] };
 export type BarsScene = { type: 'bars'; title?: string; items: { label: string; value: number; note?: string; at?: At; dim?: boolean }[]; max?: number };
-export type QuoteScene = { type: 'quote'; text: string; who: string; when?: string; /** the quote's words appear here; the attribution shows from the start */ at?: At };
+export type QuoteScene = { type: 'quote'; text: string; who: string; when?: string; /** the quote's words appear here; the attribution shows from the start */ at?: At; /** a picture behind the words, darkened */ src?: string; focus?: [number, number] };
 export type VersusScene = { type: 'versus'; title?: string; /** a full picture behind the cards (slow push-in, darkened), so the first frame is never an empty card */ src?: string; focus?: [number, number]; zoom?: [number, number]; /** each card may land on its own spoken word: left.at (default: at once), right.at (default: the scene's at) */ left: { lines: string[]; foot?: string; at?: At }; right: { lines: string[]; foot?: string; at?: At }; at?: At };
 export type TimelineScene = { type: 'timeline'; items: { year: string; label: string; at?: At }[]; /** a picture behind the card, darkened, so a number or a timeline never sits on an empty table */ src?: string; focus?: [number, number]; zoom?: [number, number]; };
-export type BrollScene = { type: 'broll'; src: string; ai?: boolean; start?: number; label?: string; /** seconds the clip plays alone with its own sound, no narration (say: "") and no music */ hold?: number; /** with hold: the score plays on under the clip's own sound */ scored?: boolean; /** words heard in the clip, captioned on screen and in the .srt; times are seconds into the beat */ heard?: { from: number; to: number; text: string }[]; big?: BigText; /** old 4:3 film: framed on black in the wide video instead of stretched to fill it */ film?: boolean; color?: boolean; tag?: NameTag };
+export type BrollScene = { type: 'broll'; src: string; ai?: boolean; start?: number; label?: string; /** seconds the clip plays alone with its own sound, no narration (say: "") and no music */ hold?: number; /** with hold: the score plays on under the clip's own sound */ scored?: boolean; /** words heard in the clip, captioned on screen and in the .srt; times are seconds into the beat */ heard?: { from: number; to: number; text: string }[]; big?: BigText; /** old film: a warmer, softer grade. It fills the screen; focus [x, y] (0..1) picks which part of a 4:3 picture stays */ film?: boolean; focus?: [number, number]; color?: boolean; tag?: NameTag };
 /** a real page: the camera sits on the quoted line and a highlighter follows the voice. The narrator reads the quote word for word in this beat */
 export type DocScene = { type: 'doc'; /** an asset with `page` */ src: string; label?: string };
 export type TitleScene = { type: 'title'; kicker?: string; title: string };
@@ -64,6 +64,8 @@ export type Episode = {
   title: string;
   /** one sentence for the description's first line */
   hook?: string;
+  /** look: drawn only — colours of the inked hourglass outro, and what runs through the glass */
+  outro?: {bg?: string; rays?: string; sand?: string; eyes?: boolean};
   /** social caption: a hook sentence and one question; replaces title + summary on Facebook, Instagram and TikTok */
   caption?: string;
   music?: string | null;
@@ -71,8 +73,8 @@ export type Episode = {
   musicDb?: number;
   /** how the narrator reads: grave (deaths, disasters), neutral, brisk (odd or light stories); config gemini.tones */
   tone?: 'grave' | 'neutral' | 'brisk';
-  /** mono: near-greyscale pictures with one accent colour on the thing to look at (long videos) */
-  look?: 'mono';
+  /** mono: near-greyscale pictures with one accent colour on the thing to look at (long videos). drawn: bright flat drawings, with nothing darkening the picture */
+  look?: 'mono' | 'drawn';
   voice?: { voiceName?: string; style?: string };
   /** the Short's opening line, readable on the first frame and gone after about 3 s: a big line and a second one, e.g. ["FIVE CLOCKS.", "NONE AGREED."]. Fact-checked like other on-screen text; the wide video ignores it */
   opener?: [string, string] | [string];

@@ -1,8 +1,9 @@
 import React, {useMemo} from 'react';
 import {AbsoluteFill, Audio, Img, Sequence, staticFile, useCurrentFrame, useVideoConfig} from 'remotion';
 import channel from '../config/channel.json';
-import {brand, C, F, layoutFor} from './theme';
+import {brand, C, F, layoutFor, SIZES} from './theme';
 import {BeatCtx, makeAt, on, seg, useBeat} from './anim';
+import {DrawnOutro} from './components/drawnOutro';
 import {Captions, Finish, HandlePill, Header, Opener, Stamp, Table} from './components/chrome';
 import {MapScene} from './scenes/MapScene';
 import {Bars, Broll, Count, Doc, Dossier, Photo, Quote, Timeline, Title, Versus} from './scenes/cards';
@@ -13,7 +14,7 @@ import {clearOf} from './labels';
 const db = (x: number) => 10 ** (x / 20);
 
 /** a long video that points to another episode holds its end card long enough to read and click (YouTube's end screen sits on it) */
-export const endCardSeconds = (episode?: Episode) => (episode?.next ? 6 : channel.endCardSeconds);
+export const endCardSeconds = (episode?: Episode) => (episode?.next ? 6 : episode?.look === 'drawn' ? 3.2 : channel.endCardSeconds);
 export const totalSeconds = (timings: Timings, episode?: Episode) => timings.dur + 0.4 + endCardSeconds(episode);
 
 
@@ -101,6 +102,7 @@ const EndCard: React.FC<{props: EpisodeProps; t: number}> = ({props, t}) => {
   const {content} = layout;
   const fr = Math.max(0, Math.min(67, Math.floor(t * 24))); // the end card starts on a rounded frame, so t can be a hair below 0
   const short = props.format === 'short';
+  if (props.episode.look === 'drawn' && !props.episode.next && !props.episode.longForm) return <DrawnOutro t={t} width={SIZES[props.format].width} height={SIZES[props.format].height} style={props.episode.outro} />;
   const {longForm, next} = props.episode, link = longForm ? {kicker: 'FULL STORY ON YOUTUBE ▸', title: longForm.title} : next ? {kicker: 'WATCH NEXT ▸', title: next.title} : null;
   const names = [...new Set(props.credits.map((c) => [c.author?.replace(/[.,;\s]+$/, ''), c.license].filter(Boolean).join(', ')).filter(Boolean))];
   const lines = names.length ? ['Images: ' + names.slice(0, 6).join('; '), 'Sources and full credits in the description'] : ['Sources in the description'];
@@ -113,7 +115,7 @@ const EndCard: React.FC<{props: EpisodeProps; t: number}> = ({props, t}) => {
     </div>
   );
   return (
-    <AbsoluteFill style={{opacity: on(t, 0, 0.4)}}>
+    <AbsoluteFill style={{opacity: props.episode.look === 'drawn' ? 1 : on(t, 0, 0.4), background: props.episode.look === 'drawn' ? '#12806f' : undefined}}>
       <div style={{position: 'absolute', left: content.x + content.w / 2, top: short ? content.y + (props.episode.longForm ? -30 : 40) : next && !longForm ? 70 : content.y, transform: 'translateX(-50%)', display: 'flex', flexDirection: 'column', alignItems: 'center'}}>
         {link && (
           <div style={{marginBottom: 34, textAlign: 'center', opacity: on(t, 0.1, 0.4), transform: `translateY(${16 * (1 - on(t, 0.1, 0.4))}px)`}}>
@@ -228,11 +230,11 @@ export const EpisodeComp: React.FC<EpisodeProps> = (props) => {
         <EndCard props={props} t={t - voiceEnd} />
       </Sequence>
       {chapters.length > 0 && <AbsoluteFill style={{background: '#000', opacity: chapterDark(chapters, t)}} />}
-      {opener && <Opener lines={opener} t={t} />}
-      <HandlePill layout={layout} handle={channel.handle} />
+      {opener && <Opener lines={opener} t={t} drawn={episode.look === 'drawn'} />}
+      <HandlePill drawn={episode.look === 'drawn'} layout={layout} handle={channel.handle} />
       {/* burned-in captions only on Shorts; long videos get the .srt as YouTube captions instead */}
-      {format === 'short' && t < voiceEnd && <Captions layout={layout} words={timings.words} groups={timings.captions} names={nameCards(episode.beats, timings)} t={t} />}
-      <Finish layout={layout} />
+      {format === 'short' && t < voiceEnd && <Captions layout={layout} words={timings.words} groups={timings.captions} names={nameCards(episode.beats, timings)} t={t} drawn={episode.look === 'drawn'} />}
+      {episode.look !== 'drawn' && <Finish layout={layout} />}
 
       <Audio src={staticFile('ep/narration.wav')} />
       {/* extend: the volume follows the video's time; by default it starts over with every loop of the bed */}

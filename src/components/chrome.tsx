@@ -31,6 +31,9 @@ export const Table: React.FC<{layout: Layout; glow?: number}> = ({layout, glow =
   );
 };
 
+/** text on a bright drawing: a thick ink outline instead of a shadow */
+const INKED: React.CSSProperties = {WebkitTextStroke: '18px #17203a', paintOrder: 'stroke fill', strokeLinejoin: 'round'};
+
 /** grain + vignette on top of everything (cheap: one tiled PNG, shifted every frame) */
 export const Finish: React.FC<{layout: Layout}> = ({layout}) => {
   const f = useCurrentFrame();
@@ -126,17 +129,17 @@ export const Header: React.FC<{layout: Layout; lines: string[]; t: number; dur: 
 };
 
 /** a Short's opening line: whole on the first frame, gone before the header and labels come in */
-export const Opener: React.FC<{lines: string[]; t: number}> = ({lines, t}) => {
+export const Opener: React.FC<{lines: string[]; t: number; drawn?: boolean}> = ({lines, t, drawn}) => {
   const k = 1 - seg(t, OPENER.hold, OPENER.hold + OPENER.out);
   if (k <= 0) return null;
   return (
     <AbsoluteFill style={{opacity: k}}>
-      <AbsoluteFill style={{background: 'linear-gradient(rgba(11,14,20,0.82) 0, rgba(11,14,20,0.72) 640px, rgba(11,14,20,0) 1000px)'}} />
-      <div style={{position: 'absolute', left: 0, right: 0, top: 300, textAlign: 'center', whiteSpace: 'nowrap', fontFamily: F.sans, lineHeight: 1.04, textShadow: '0 4px 28px rgba(0,0,0,0.85), 0 1px 4px rgba(0,0,0,0.6)'}}>
+      {!drawn && <AbsoluteFill style={{background: 'linear-gradient(rgba(11,14,20,0.82) 0, rgba(11,14,20,0.72) 640px, rgba(11,14,20,0) 1000px)'}} />}
+      <div style={{position: 'absolute', left: 0, right: 0, top: 300, textAlign: 'center', whiteSpace: 'nowrap', fontFamily: F.sans, lineHeight: 1.04, ...(drawn ? INKED : {textShadow: '0 4px 28px rgba(0,0,0,0.85), 0 1px 4px rgba(0,0,0,0.6)'})}}>
         {lines.map((l, i) => {
           const {rows, size} = openerRows(l, i ? 84 : 136);
           return (
-            <div key={i} style={{marginTop: i ? 16 : 0, fontSize: size, fontWeight: i ? 700 : 900, color: i ? C.ink : C.amber}}>
+            <div key={i} style={{marginTop: i ? 16 : 0, fontSize: size, fontWeight: i ? 700 : 900, color: i ? (drawn ? '#fff' : C.ink) : drawn ? '#ff5a3c' : C.amber}}>
               {rows.map((r) => (
                 <div key={r}>{r}</div>
               ))}
@@ -149,12 +152,12 @@ export const Opener: React.FC<{lines: string[]; t: number}> = ({lines, t}) => {
 };
 
 /** the channel's handle badge, visible the whole video */
-export const HandlePill: React.FC<{layout: Layout; handle: string; opacity?: number}> = ({layout, handle, opacity = 1}) => {
+export const HandlePill: React.FC<{layout: Layout; handle: string; opacity?: number; drawn?: boolean}> = ({layout, handle, opacity = 1, drawn}) => {
   const {pill} = layout;
   // on a Short: small in the top left corner, out of the way of the captions
   if (layout.format === 'short')
     return (
-      <div style={{position: 'absolute', left: pill.x, top: pill.y, display: 'flex', alignItems: 'center', gap: 12, opacity: 0.8 * opacity}}>
+      <div style={{position: 'absolute', left: pill.x, top: pill.y, display: 'flex', alignItems: 'center', gap: 12, opacity: 0.8 * opacity, ...(drawn && {background: '#17203a', padding: '5px 14px 5px 7px', borderRadius: 12})}}>
         <Img src={staticFile(brand.icon)} style={{width: 38, height: 38, borderRadius: 6}} />
         <span style={{fontFamily: F.mono, fontWeight: 600, fontSize: 25, color: C.ink, textShadow: '0 0 4px rgba(0,0,0,0.9), 0 1px 12px rgba(0,0,0,0.9)'}}>{handle}</span>
       </div>
@@ -201,7 +204,7 @@ const NameCard: React.FC<{layout: Layout; card: ReturnType<typeof nameCards>[num
 };
 
 /** word-by-word captions, current word in amber (same look as the earlier Shorts) */
-export const Captions: React.FC<{layout: Layout; words: Word[]; groups: CaptionGroup[]; names: ReturnType<typeof nameCards>; t: number}> = ({layout, words, groups, names, t}) => {
+export const Captions: React.FC<{layout: Layout; words: Word[]; groups: CaptionGroup[]; names: ReturnType<typeof nameCards>; t: number; drawn?: boolean}> = ({layout, words, groups, names, t, drawn}) => {
   const card = names.find((n) => t >= n.a && t < n.b);
   if (card) return <NameCard layout={layout} card={card} t={t} />;
   if (names.some((n) => t >= n.b && t < n.quiet)) return null;
@@ -222,13 +225,13 @@ export const Captions: React.FC<{layout: Layout; words: Word[]; groups: CaptionG
         fontWeight: 800,
         fontSize: layout.captionSize,
         letterSpacing: 0.5,
-        textShadow: '0 3px 14px rgba(0,0,0,0.95), 0 0 2px rgba(0,0,0,0.9)',
+        ...(drawn ? {...INKED, fontSize: 66, fontWeight: 900, top: 1340} : {textShadow: '0 3px 14px rgba(0,0,0,0.95), 0 0 2px rgba(0,0,0,0.9)'}),
         transform: `scale(${mix(0.94, 1, pop)})`,
         whiteSpace: 'nowrap',
       }}
     >
       {ws.map((w, i) => (
-        <span key={i} style={{color: i === act ? C.amber : C.ink, marginRight: i < ws.length - 1 ? 12 : 0}}>
+        <span key={i} style={{color: i === act ? (drawn ? '#ffc23d' : C.amber) : drawn ? '#fff' : C.ink, marginRight: i < ws.length - 1 ? 12 : 0}}>
           {w.w.toUpperCase()}
         </span>
       ))}
