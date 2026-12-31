@@ -7,6 +7,7 @@
 It runs the YouTube channel [Scribe of the Hour](https://www.youtube.com/@ScribeOfTheHour). Videos made with it:
 
 <!-- videos -->
+- [What Happened to the Challenger Crew? It Didn't End at 73 Seconds](https://youtu.be/paNBA0ejypU)
 - [How Did Rasputin Die? Not the Way His Killer Said](https://youtu.be/IXjot0X6Sg0)
 - [What Lit the Hindenburg? Every Camera Missed the Moment (1937)](https://youtu.be/zd1Hg_LWkDk)
 - [This Tanker Hit a Mine, Then Led Its Own Escorts (Tanker War, 1987)](https://youtu.be/aauoEEZZD44)
