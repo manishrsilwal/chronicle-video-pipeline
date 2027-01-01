@@ -7,6 +7,7 @@
 It runs the YouTube channel [Scribe of the Hour](https://www.youtube.com/@ScribeOfTheHour). Videos made with it:
 
 <!-- videos -->
+- [Japan's Snow White Kills With Her Breath: The Yuki-Onna Story](https://youtu.be/uTzU_xriNGI)
 - [The Four Beauties of Ancient China: Which One Was Made Up?](https://youtu.be/Pm_nqNfvk6I)
 - [What Happened to the Challenger Crew? It Didn't End at 73 Seconds](https://youtu.be/paNBA0ejypU)
 - [How Did Rasputin Die? Not the Way His Killer Said](https://youtu.be/IXjot0X6Sg0)
