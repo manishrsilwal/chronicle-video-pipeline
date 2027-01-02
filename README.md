@@ -47,6 +47,7 @@ flowchart LR
 | **Two looks** | One script format renders as a dark documentary or as a bright inked cartoon, with its own captions and outro | `src/components/` |
 | **Partial re-render** | Renders only the changed scenes and swaps them into the finished video | `scripts/cli.ts` |
 | **Viewer test** | AI viewers watch a Short's frames and say where they would swipe away. An opinion, never a reason to change a sourced fact | `scripts/lib/viewer.ts` |
+| **Listening test** | An AI listens to a video's sound and reports the mood, odd noises and unclear words. Chosen by a blind test on music I had already judged: two models invented instruments, one heard the real sounds | `scripts/listen.ts` |
 | **Safe by default** | Uploads are private, and nothing goes public without a person's command | `scripts/lib/youtube.ts` |
 
 ![Four frames from cartoon Shorts: two women in a boat, a king in love, the Snow Woman breathing frost, and a couple outside a snowy house](docs/cartoons.jpg)
@@ -210,6 +211,7 @@ Using audio you made in AI Studio, or your own recording? `npm run voice -- <slu
 - `npm run render -- <slug> --draft`: the whole video at half size. Slow long videos stay slow, so use the next one while you're changing things.
 - `npm run render -- <slug> --draft --only=ropes,tail`: just those beats → `out/<slug>-<format>-draft-part.mp4`.
 - `npm run viewer -- <slug>`: three first-time viewers (headless Claude, no project knowledge) react to the Short, or its draft, and say 0–10 how much they want the full video; their searches are run on YouTube. → `out/VIEWER.md`. Aim for 7. Automatic runs do it for every Short.
+- `npm run listen -- <slug>` (or a sound or video file, plus a question in quotes): Gemini listens to the sound and returns mood scores, what it heard and when, and problems such as a swallowed word. It sends the sound to Google.
 - `npm run render -- <slug> --only=ropes`: after a full render, renders just those beats and puts them into the finished video. The narration timing must be unchanged, and it needs a full `ffmpeg` (`brew install ffmpeg`).
 
 ## What you get in `episodes/<slug>/out/`

@@ -38,7 +38,7 @@ const pace = async () => {
   lastCall = Date.now();
 };
 
-const api = async (method: 'GET' | 'POST', pathQs: string, body?: unknown) => {
+export const api = async (method: 'GET' | 'POST', pathQs: string, body?: unknown) => {
   if (method === 'POST') await pace();
   // node:https, not fetch: fetch gives up after 5 minutes without an answer, and a long narration can take longer
   const r = await new Promise<{status: number; text: string}>((ok, no) => {

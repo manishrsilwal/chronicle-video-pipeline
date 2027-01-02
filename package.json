@@ -36,6 +36,7 @@
     "social-auth": "tsx scripts/cli.ts social-auth",
     "social-debug": "tsx scripts/cli.ts social-debug",
     "recon": "tsx scripts/cli.ts recon",
+    "listen": "tsx --env-file=.env scripts/listen.ts",
     "viewer": "tsx scripts/cli.ts viewer"
   },
   "dependencies": {
